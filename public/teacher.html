@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClassPulse — Lecturer Dashboard</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>ClassPulse — Lecturer</h1>
+    <small id="netInfo"></small>
+  </div>
+  <div class="row">
+    <button class="ghost" id="toggleSession">Open session</button>
+    <button class="ghost" id="exportCsv">CSV</button>
+    <button class="ghost" id="exportXlsx">XLSX</button>
+  </div>
+</header>
+
+<nav class="tabs" id="teacherTabs">
+  <button class="tab active" data-tab="att">Attendance &amp; Photo</button>
+  <button class="tab" data-tab="engage">Polls &amp; Comments</button>
+  <button class="tab" data-tab="lecture">Lecture Coach</button>
+  <button class="tab" data-tab="homework">Homework Batch</button>
+</nav>
+
+<main class="wide">
+  <p class="msg" id="topMsg" style="text-align:center;margin:0"></p>
+
+  <!-- TAB 1: ATTENDANCE & PHOTO VERIFICATION -->
+  <section class="tab-panel" id="panel-att">
+    <div class="grid-2">
+      <div class="card qr">
+        <h2>QR Check-In</h2>
+        <div id="qrBox"><p class="muted">Click <b>Open session</b> to project the rotating QR code.</p></div>
+        <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+        <h3>Class Roster &amp; Google Sheets</h3>
+        <p class="muted" id="rosterInfo">0 students loaded</p>
+        <div class="row" style="margin-bottom:8px">
+          <input type="file" id="rosterFile" accept=".csv" style="flex:1">
+          <button class="ghost small" id="uploadRosterBtn">Upload CSV</button>
+        </div>
+        <div class="row" style="margin-bottom:8px">
+          <input type="url" id="sheetUrlInput" placeholder="Or paste Google Sheet URL…">
+          <button class="ghost small" id="importSheetBtn">Import</button>
+        </div>
+        <div class="row">
+          <input type="url" id="webhookInput" placeholder="Apps Script Google Sheets Webhook URL (live sync)…">
+          <button class="ghost small" id="saveWebhookBtn">Save</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Classroom Photo Headcount &amp; Challenge</h2>
+        <div class="row" style="margin-bottom:8px">
+          <input type="file" id="photoFile" accept="image/*" capture="environment">
+          <select id="providerSelect" style="max-width:175px">
+            <option value="auto">Auto (Local/Gemini)</option>
+            <option value="gemini">Gemini Vision</option>
+            <option value="torchvision">Torchvision Local</option>
+            <option value="opencv_hog">OpenCV HOG</option>
+          </select>
+          <button id="analyzePhotoBtn">Count Photo</button>
+        </div>
+        <div id="photoEvalSummary" class="muted">Open a session and upload a photo to cross-check attendance.</div>
+        <div class="row hidden" id="challengeControls" style="margin-top:10px">
+          <button id="toggleChallengeBtn" class="warn">Trigger Challenge</button>
+          <button class="ghost small" id="addBoxModeBtn">+ Click photo to add box</button>
+          <span class="muted">Click any box to delete it</span>
+        </div>
+        <div class="photo-stage hidden" id="teacherStage">
+          <img id="teacherPhoto" alt="Classroom verification photo">
+          <div id="teacherBoxes"></div>
+        </div>
+        <div id="collisionPanel" style="margin-top:10px"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h2>Present Students (<span id="attCount">0</span>)</h2>
+      <div class="row" style="margin-bottom:10px">
+        <input type="email" id="addEmail" placeholder="Student email">
+        <input type="text" id="addName" placeholder="Name (optional)">
+        <button class="ghost" id="addManualBtn">Add manually</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Student</th><th>Email</th><th>Status</th><th>Verification</th><th>Source</th><th>Action</th></tr></thead>
+          <tbody id="attTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: POLLS & COMMENTS -->
+  <section class="tab-panel hidden" id="panel-engage">
+    <div class="grid-2">
+      <div class="card">
+        <h2>On-the-Spot KISS Poll</h2>
+        <div class="row" style="margin-bottom:10px">
+          <button class="ghost small" data-quick="Did you understand this concept?|Understood|Somewhat|Lost">Understood?</button>
+          <button class="ghost small" data-quick="How is the pace?|Too fast|Just right|Too slow">Pace?</button>
+          <button class="ghost small" data-quick="Ready to move on?|Yes|Need 2 min">Move on?</button>
+        </div>
+        <input type="text" id="pollQ" placeholder="Poll question">
+        <input type="text" class="pollOpt" placeholder="Option 1">
+        <input type="text" class="pollOpt" placeholder="Option 2">
+        <input type="text" class="pollOpt" placeholder="Option 3 (optional)">
+        <input type="text" class="pollOpt" placeholder="Option 4 (optional)">
+        <div class="row">
+          <button id="startPollBtn">Launch Poll</button>
+          <button class="ghost" id="closePollBtn">Close Poll</button>
+        </div>
+        <div id="pollResults" style="margin-top:12px"></div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px">
+          <h2 style="margin:0">Comments &amp; Suggestions</h2>
+          <button class="ghost small" id="toggleLiveCommentsBtn">Live Feed: ON</button>
+        </div>
+        <ul class="list" id="teacherComments"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: LECTURE COACH -->
+  <section class="tab-panel hidden" id="panel-lecture">
+    <div class="card">
+      <h2>Lecture Coach (Lecturer-Focused AI Feedback)</h2>
+      <p class="muted">Upload a Zoom JSON transcript, VTT/SRT subtitles, TXT, or short (&lt;18 MB) lecture video/audio clip.</p>
+      <div class="row" style="margin-bottom:10px">
+        <input type="file" id="lectureFile" accept=".json,.vtt,.srt,.txt,audio/*,video/*">
+        <button id="analyzeLectureBtn">Analyze Lecture</button>
+      </div>
+      <textarea id="lectureText" placeholder="Or paste transcript text here…"></textarea>
+      <div id="lectureResults" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: BATCH HOMEWORK REVIEW -->
+  <section class="tab-panel hidden" id="panel-homework">
+    <div class="card">
+      <h2>Batch GitHub Homework Reviewer</h2>
+      <p class="muted">Import the class submissions CSV / Google Sheet (or paste GitHub URLs), inspect repositories asynchronously, and generate anonymized comparative class reviews.</p>
+      <textarea id="hwRubric" placeholder="Assignment rubric &amp; expectations (e.g. README, architecture, unit tests, demo video)…"></textarea>
+      <div class="row" style="margin-bottom:8px">
+        <input type="file" id="hwCsvFile" accept=".csv,.txt">
+        <input type="url" id="hwSheetUrl" placeholder="Or Google Sheet link with repo submissions…">
+        <input type="number" id="hwMaxRepos" value="15" min="1" max="100" style="max-width:110px" title="Max repos per batch">
+        <button id="runBatchBtn">Run Batch Review</button>
+      </div>
+      <textarea id="hwRawText" placeholder="Or paste one GitHub repo URL per line (or email,url)…"></textarea>
+      <div id="hwProgress" style="margin-top:10px"></div>
+      <div class="table-wrap" id="hwTableWrap" style="margin-top:10px"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const key = new URLSearchParams(location.search).get('key') || '';
+let state = null, qrTimer = null, addBoxMode = false;
+
+// Tabs
+document.querySelectorAll('#teacherTabs .tab').forEach((btn) => {
+  btn.onclick = () => {
+    const tab = btn.dataset.tab;
+    document.querySelectorAll('#teacherTabs .tab').forEach((b) => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('hidden', p.id !== 'panel-' + tab));
+  };
+});
+
+async function api(path, body, isFormData = false) {
+  const opts = { method: body ? 'POST' : 'GET', headers: { 'x-teacher-key': key } };
+  if (body && isFormData) {
+    opts.body = body;
+  } else if (body) {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  const r = await fetch('/api/teacher/' + path, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { $('topMsg').textContent = data.error || 'Operation failed.'; throw new Error(data.error); }
+  $('topMsg').textContent = '';
+  return data;
+}
+
+async function showQr() {
+  clearTimeout(qrTimer);
+  if (!state || !state.session) {
+    $('qrBox').innerHTML = '<p class="muted">Click <b>Open session</b> to project the rotating QR code.</p>';
+    return;
+  }
+  const q = await api('qr');
+  $('qrBox').innerHTML = `${q.svg}<div class="code">${esc(q.code)}</div><p class="muted">Join at <b>${esc(q.studentUrl)}</b> · rotates every 20s</p>`;
+  qrTimer = setTimeout(showQr, q.msLeft + 200);
+}
+
+let lastTeacherPhoto = '';
+async function refresh() {
+  const hadSession = !!(state && state.session);
+  try { state = await api('state'); } catch { return; }
+
+  const s = state.session;
+  $('toggleSession').textContent = s ? 'Close session' : 'Open session';
+  $('netInfo').textContent = `Student URL: ${state.lanUrl} · Gemini AI: ${state.geminiAvailable ? 'Ready' : 'Fallback'} · Sheets Sync: ${state.sheetsWebhookConfigured ? 'Live' : 'CSV/XLSX'}`;
+  $('rosterInfo').textContent = `${state.rosterSize} student(s) on official roster`;
+  if (!!s !== hadSession || !qrTimer) showQr();
+
+  // Attendance table
+  const att = s ? s.attendance : [];
+  $('attCount').textContent = att.length;
+  $('attTable').innerHTML = att.slice().reverse().map((a) => `
+    <tr>
+      <td><b>${esc(a.name)}</b></td>
+      <td>${esc(a.email)}</td>
+      <td><span class="badge badge-${esc(a.status)}">${esc(a.status)}</span></td>
+      <td><span class="badge badge-${esc(a.verified)}">${esc(a.verified)}${a.claimed_box_id ? ' #' + a.claimed_box_id : ''}</span></td>
+      <td>${esc(a.source)}</td>
+      <td class="row">
+        ${a.status === 'pending' ? `<button class="ok small" data-approve="${esc(a.email)}">Approve</button>` : ''}
+        <button class="danger small" data-rm="${esc(a.email)}">Remove</button>
+      </td>
+    </tr>`).join('') || '<tr><td colspan="6" class="muted">No students checked in yet.</td></tr>';
+  $('attTable').querySelectorAll('[data-approve]').forEach((b) => b.onclick = () => api('attendance/approve', { email: b.dataset.approve }).then(refresh));
+  $('attTable').querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => api('attendance/remove', { email: b.dataset.rm }).then(refresh));
+
+  // Photo eval & Challenge
+  const pe = s && s.photo_eval;
+  if (!pe) {
+    $('photoEvalSummary').innerHTML = s ? 'Upload a classroom photo to count students and verify attendance.' : 'Open a session first.';
+    $('challengeControls').classList.add('hidden');
+    $('teacherStage').classList.add('hidden');
+    $('collisionPanel').innerHTML = '';
+  } else {
+    const verdict = pe.needs_challenge
+      ? `<span class="badge badge-yellow">Mismatch (${pe.discrepancy_abs} / ${pe.discrepancy_pct}%) — Challenge recommended</span>`
+      : `<span class="badge badge-green">Match within tolerance (${pe.discrepancy_abs} diff)</span>`;
+    $('photoEvalSummary').innerHTML = `Detected <b>${pe.detected_count}</b> people (${esc(pe.provider)}, ${pe.latency_ms} ms) vs <b>${att.length}</b> checked-in · ${verdict}`;
+    $('challengeControls').classList.remove('hidden');
+    $('toggleChallengeBtn').textContent = s.challenge_active ? 'Stop Challenge' : 'Trigger Challenge';
+    $('teacherStage').classList.remove('hidden');
+    if (lastTeacherPhoto !== s.photoUrl) { $('teacherPhoto').src = s.photoUrl; lastTeacherPhoto = s.photoUrl; }
+
+    const claimMap = {};
+    att.forEach((a) => { if (a.claimed_box_id > 0) (claimMap[a.claimed_box_id] ||= []).push(a); });
+
+    $('teacherBoxes').innerHTML = pe.boxes.map((b) => {
+      const claimants = claimMap[b.id] || [];
+      const cls = claimants.length > 1 ? 'bbox conflict' : claimants.length === 1 ? 'bbox mine' : 'bbox';
+      return `<div class="${cls}" data-idx="${b.id}" title="Click to remove box #${b.id}" style="left:${b.x*100}%;top:${b.y*100}%;width:${b.w*100}%;height:${b.h*100}%"><span>#${b.id}${claimants.length ? ' (' + claimants.length + ')' : ''}</span></div>`;
+    }).join('');
+    $('teacherBoxes').querySelectorAll('.bbox').forEach((el) => {
+      el.onclick = (e) => {
+        e.stopPropagation();
+        if (addBoxMode) return;
+        const bid = Number(el.dataset.idx);
+        const remaining = pe.boxes.filter((b) => b.id !== bid);
+        api('attendance/boxes', { boxes: remaining }).then(refresh);
+      };
+    });
+
+    const collisions = Object.entries(claimMap).filter(([, list]) => list.length > 1);
+    $('collisionPanel').innerHTML = collisions.map(([bid, list]) =>
+      `<div class="status bad" style="text-align:left;margin-top:6px">
+        <b>Collision on Box #${bid}:</b> ${list.map((c) => `${esc(c.name)} <button class="ok small" data-keep="${esc(c.email)}" data-box="${bid}">Keep</button>`).join(' ')}
+      </div>`
+    ).join('');
+    $('collisionPanel').querySelectorAll('[data-keep]').forEach((b) => {
+      b.onclick = () => api('challenge/resolve', { boxId: Number(b.dataset.box), keepEmail: b.dataset.keep }).then(refresh);
+    });
+  }
+
+  // Poll & comments
+  const p = state.poll;
+  if (!p) $('pollResults').innerHTML = '<p class="muted">No poll launched yet.</p>';
+  else {
+    const total = p.counts.reduce((a, b) => a + b, 0) || 1;
+    $('pollResults').innerHTML = `<p><b>${esc(p.question)}</b> <span class="muted">${p.totalVotes} vote(s) · ${p.isOpen ? 'OPEN' : 'CLOSED'}</span></p>`
+      + p.options.map((o, i) => `<div class="bar"><i style="width:${100 * p.counts[i] / total}%"></i><span><span>${esc(o)}</span><b>${p.counts[i]}</b></span></div>`).join('');
+  }
+
+  $('toggleLiveCommentsBtn').textContent = `Live Feed: ${state.commentsLive ? 'ON' : 'OFF'}`;
+  $('teacherComments').innerHTML = state.comments.slice().sort((a, b) => b.votes - a.votes).map((c) =>
+    `<li class="${c.answered || c.hidden ? 'done' : ''}">
+      <div>${esc(c.text)}<div class="muted">${esc(c.author)} · ▲ ${c.votes}${c.hidden ? ' · hidden' : ''}</div></div>
+      <span class="row">
+        <button class="ghost small" data-ans="${c.id}">${c.answered ? 'Reopen' : 'Answered'}</button>
+        <button class="ghost small" data-hide="${c.id}">${c.hidden ? 'Show' : 'Hide'}</button>
+      </span>
+    </li>`).join('') || '<li class="muted">No comments yet.</li>';
+  $('teacherComments').querySelectorAll('[data-ans]').forEach((b) => b.onclick = () => api('comment/answered', { id: b.dataset.ans }).then(refresh));
+  $('teacherComments').querySelectorAll('[data-hide]').forEach((b) => b.onclick = () => api('comment/hide', { id: b.dataset.hide }).then(refresh));
+
+  // Lecture reports
+  const reps = state.lectureReports || [];
+  $('lectureResults').innerHTML = reps.map((r) => `
+    <div class="card" style="margin-top:10px;background:#f8fafc">
+      <h3>${esc(r.source_name)} <span class="badge">${esc(r.provider)}</span> <span class="muted">${esc(r.duration_estimate)}</span></h3>
+      <p>${esc(r.summary)}</p>
+      <b>Timeline:</b><ul>${(r.timeline || []).map((t) => `<li><code>${esc(t.start)}–${esc(t.end)}</code> <b>${esc(t.topic)}</b>: ${esc(t.notes)}</li>`).join('')}</ul>
+      <b>Coaching Feedback:</b><ul>${(r.lecturer_feedback || []).map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
+      <b>Action Items:</b><ul>${(r.action_items || []).map((a) => `<li>${esc(a)}</li>`).join('')}</ul>
+      <p class="muted"><b>Metrics:</b> ${r.delivery_metrics.word_count || 0} words · ${r.delivery_metrics.estimated_wpm || 0} WPM · ASR: ${esc(r.delivery_metrics.asr_reliability || r.asr_quality_note || 'ok')}</p>
+    </div>`).join('') || '<p class="muted">No lectures analyzed yet.</p>';
+
+  // Homework batch job
+  const job = state.homeworkJob;
+  if (!job) {
+    $('hwProgress').innerHTML = '';
+    $('hwTableWrap').innerHTML = '';
+  } else {
+    const prof = job.class_profile || {};
+    $('hwProgress').innerHTML = `<div class="status ${job.status === 'done' ? 'ok' : job.status === 'failed' ? 'bad' : 'warn'}">
+      Batch Job ${esc(job.status.toUpperCase())}: ${job.completed}/${job.total} reviewed
+      ${prof.total ? `· Green ${prof.green_cards} · Yellow ${prof.yellow_cards} · Red ${prof.red_cards} · Median README ${prof.median_readme_chars} chars` : ''}
+      ${job.status === 'done' ? ` · <a href="/api/teacher/homework/export/${esc(job.id)}.csv?key=${encodeURIComponent(key)}">Download CSV Report</a>` : ''}
+    </div>`;
+    $('hwTableWrap').innerHTML = `<table><thead><tr><th>#</th><th>Email</th><th>Repo</th><th>Card</th><th>README</th><th>Review &amp; Comparison</th></tr></thead><tbody>`
+      + (job.results || []).map((r) => `<tr>
+        <td>${r.index}</td>
+        <td>${esc(r.email)}</td>
+        <td><a href="${esc(r.repo_url)}" target="_blank">${esc(r.owner ? r.owner + '/' + r.repo : r.repo_url)}</a></td>
+        <td><span class="badge badge-${esc(r.card)}">${esc(r.card.toUpperCase())}</span></td>
+        <td>${r.readme_length}</td>
+        <td><a href="/api/homework/report/${esc(job.id)}/${r.index}" target="_blank">Open full report</a><br><span class="muted">${esc(r.review_summary)}</span></td>
+      </tr>`).join('') + '</tbody></table>';
+  }
+}
+
+// Button handlers
+$('toggleSession').onclick = () => api(state && state.session ? 'session/close' : 'session/open', {}).then(refresh);
+$('exportCsv').onclick = () => { location.href = '/api/teacher/export.csv?key=' + encodeURIComponent(key); };
+$('exportXlsx').onclick = () => { location.href = '/api/teacher/export.xlsx?key=' + encodeURIComponent(key); };
+$('uploadRosterBtn').onclick = async () => {
+  const f = $('rosterFile').files[0]; if (!f) return;
+  const fd = new FormData(); fd.append('file', f);
+  await api('roster/upload', fd, true); refresh();
+};
+$('importSheetBtn').onclick = () => api('roster/upload', { sheetUrl: $('sheetUrlInput').value }).then(refresh);
+$('saveWebhookBtn').onclick = () => api('settings/sheets-webhook', { webhookUrl: $('webhookInput').value }).then(refresh);
+
+$('analyzePhotoBtn').onclick = async () => {
+  const f = $('photoFile').files[0]; if (!f) { $('topMsg').textContent = 'Select a photo first.'; return; }
+  const fd = new FormData(); fd.append('photo', f); fd.append('provider', $('providerSelect').value);
+  $('photoEvalSummary').textContent = 'Analyzing photo…';
+  await api('attendance/photo', fd, true); refresh();
+};
+$('toggleChallengeBtn').onclick = () => api('challenge/toggle', { active: !(state && state.session && state.session.challenge_active) }).then(refresh);
+$('addBoxModeBtn').onclick = () => {
+  addBoxMode = !addBoxMode;
+  $('addBoxModeBtn').textContent = addBoxMode ? 'Click on photo now (Cancel)' : '+ Click photo to add box';
+};
+$('teacherStage').onclick = (e) => {
+  if (!addBoxMode || !(state && state.session && state.session.photo_eval)) return;
+  const rect = $('teacherStage').getBoundingClientRect();
+  const x = Math.max(0, Math.min(0.94, (e.clientX - rect.left) / rect.width - 0.03));
+  const y = Math.max(0, Math.min(0.90, (e.clientY - rect.top) / rect.height - 0.05));
+  const boxes = [...state.session.photo_eval.boxes, { id: 999, x: +x.toFixed(4), y: +y.toFixed(4), w: 0.06, h: 0.10, confidence: 1.0 }];
+  addBoxMode = false;
+  $('addBoxModeBtn').textContent = '+ Click photo to add box';
+  api('attendance/boxes', { boxes }).then(refresh);
+};
+
+$('addManualBtn').onclick = async () => {
+  await api('attendance/add', { email: $('addEmail').value, name: $('addName').value });
+  $('addEmail').value = $('addName').value = ''; refresh();
+};
+
+$('startPollBtn').onclick = async () => {
+  await api('poll', { question: $('pollQ').value, options: [...document.querySelectorAll('.pollOpt')].map((i) => i.value) });
+  $('pollQ').value = ''; document.querySelectorAll('.pollOpt').forEach((i) => i.value = ''); refresh();
+};
+document.querySelectorAll('[data-quick]').forEach((b) => b.onclick = () => {
+  const [question, ...options] = b.dataset.quick.split('|');
+  api('poll', { question, options }).then(refresh);
+});
+$('closePollBtn').onclick = () => api('poll/close', {}).then(refresh);
+$('toggleLiveCommentsBtn').onclick = () => api('comments/mode', { live: !(state && state.commentsLive) }).then(refresh);
+
+$('analyzeLectureBtn').onclick = async () => {
+  const f = $('lectureFile').files[0];
+  $('lectureResults').innerHTML = '<p class="muted">Analyzing lecture… please wait.</p>';
+  if (f) {
+    const fd = new FormData(); fd.append('file', f);
+    await api('lecture/analyze', fd, true);
+  } else {
+    await api('lecture/analyze', { transcript: $('lectureText').value, filename: 'pasted-transcript.txt' });
+  }
+  refresh();
+};
+
+$('runBatchBtn').onclick = async () => {
+  const f = $('hwCsvFile').files[0];
+  const rubric = $('hwRubric').value;
+  const maxRepos = Number($('hwMaxRepos').value) || 15;
+  if (f) {
+    const fd = new FormData(); fd.append('file', f); fd.append('rubric', rubric); fd.append('maxRepos', String(maxRepos));
+    await api('homework/batch', fd, true);
+  } else if ($('hwSheetUrl').value.trim()) {
+    await api('homework/batch', { sheetUrl: $('hwSheetUrl').value.trim(), rubric, maxRepos });
+  } else {
+    await api('homework/batch', { rawText: $('hwRawText').value, rubric, maxRepos });
+  }
+  refresh();
+};
+
+refresh();
+const ev = new EventSource('/api/events');
+ev.onmessage = () => refresh();
+</script>
+</body>
+</html>

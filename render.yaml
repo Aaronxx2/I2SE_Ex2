@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: classpulse-ex2
+    runtime: docker
+    plan: free
+    autoDeploy: true
+    envVars:
+      - key: TEACHER_KEY
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: PUBLIC_URL
+        sync: false
+      - key: GOOGLE_SHEETS_WEBHOOK_URL
+        sync: false

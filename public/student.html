@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClassPulse — Student</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>ClassPulse</h1>
+  <small id="who"></small>
+</header>
+
+<nav class="tabs hidden" id="navTabs">
+  <button class="tab active" data-tab="att">Attendance</button>
+  <button class="tab" data-tab="poll">Poll</button>
+  <button class="tab" data-tab="comments">Comments</button>
+  <button class="tab hidden" data-tab="hw" id="hwTabBtn">My Homework</button>
+</nav>
+
+<main>
+  <section class="card" id="identity">
+    <h2>Sign in with your course email</h2>
+    <p class="muted">No password or app install needed — your browser remembers your email.</p>
+    <input type="email" id="emailInput" placeholder="your.email@gmail.com" autocomplete="email">
+    <div class="autocomplete hidden" id="suggestBox"></div>
+    <input type="text" id="nameInput" placeholder="Full name (needed only if unlisted)" autocomplete="name">
+    <button id="saveId" style="width:100%">Continue</button>
+    <p class="msg" id="idMsg"></p>
+  </section>
+
+  <div id="app" class="hidden" style="display:grid;gap:14px">
+    <!-- TAB 1: ATTENDANCE & CHALLENGE -->
+    <section class="card tab-panel" id="panel-att">
+      <h2>Attendance</h2>
+      <div class="status" id="attStatus">Checking…</div>
+      <div id="codeBox" class="hidden" style="margin-top:12px">
+        <p class="muted">Scan the QR on the projector or type the 4-digit code shown under it:</p>
+        <div class="row">
+          <input type="tel" id="codeInput" placeholder="4-digit code" inputmode="numeric" maxlength="4">
+          <button id="sendCode">Mark present</button>
+        </div>
+      </div>
+      <p class="msg" id="attMsg"></p>
+
+      <div id="challengeBox" class="hidden" style="margin-top:14px">
+        <hr style="border:0;border-top:1px solid var(--line);margin:12px 0">
+        <h3>Photo Verification Challenge</h3>
+        <p class="muted">Headcount mismatch detected. Tap <b>your box</b> in the classroom photo (1 click) or click below if missed.</p>
+        <div class="photo-stage" id="studentStage">
+          <img id="studentPhoto" alt="Classroom photo verification">
+          <div id="studentBoxes"></div>
+        </div>
+        <div class="row" style="margin-top:10px;justify-content:space-between">
+          <button class="ghost small" id="notDetectedBtn">I am not in a box</button>
+          <span class="muted" id="claimState"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: POLL -->
+    <section class="card tab-panel hidden" id="panel-poll">
+      <h2>Live Poll</h2>
+      <div id="pollBody"><p class="muted">No active poll right now.</p></div>
+    </section>
+
+    <!-- TAB 3: COMMENTS -->
+    <section class="card tab-panel hidden" id="panel-comments">
+      <h2>Comments &amp; Suggestions</h2>
+      <textarea id="commentText" placeholder="Ask a question or leave feedback (works offline too)…" maxlength="500"></textarea>
+      <div class="row" style="justify-content:space-between">
+        <label class="check"><input type="checkbox" id="anonCheck"> Post anonymously</label>
+        <button id="sendComment">Send</button>
+      </div>
+      <p class="muted" id="queueStatus"></p>
+      <p class="muted hidden" id="livePausedNote">Live feed is paused by the lecturer during this explanation — your comments are saved for review.</p>
+      <ul class="list" id="commentList" style="margin-top:10px"></ul>
+    </section>
+
+    <!-- TAB 4: MY HOMEWORK FEEDBACK (SHOWN WHEN AVAILABLE) -->
+    <section class="card tab-panel hidden" id="panel-hw">
+      <h2>My Homework Comparative Review</h2>
+      <div id="hwBody"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const store = {
+  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
+};
+
+let me = { email: store.get('cp_email') || '', name: store.get('cp_name') || '' };
+let deviceId = store.get('cp_device');
+if (!deviceId) {
+  deviceId = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2);
+  store.set('cp_device', deviceId);
+}
+let scannedToken = new URLSearchParams(location.search).get('t');
+if (scannedToken) {
+  history.replaceState(null, '', location.pathname);
+  fetch('/api/ticket', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: scannedToken, deviceId }),
+  }).catch(() => {});
+}
+
+// Tabs
+let activeTab = 'att';
+document.querySelectorAll('#navTabs .tab').forEach((btn) => {
+  btn.onclick = () => {
+    activeTab = btn.dataset.tab;
+    document.querySelectorAll('#navTabs .tab').forEach((b) => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('hidden', p.id !== 'panel-' + activeTab));
+  };
+});
+
+async function post(path, body) {
+  const r = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...me, ...body }),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || 'Request failed.');
+  return data;
+}
+
+// Email autocomplete
+let searchTimer = null;
+$('emailInput').oninput = () => {
+  clearTimeout(searchTimer);
+  const q = $('emailInput').value.trim();
+  if (q.length < 2) { $('suggestBox').classList.add('hidden'); return; }
+  searchTimer = setTimeout(async () => {
+    try {
+      const data = await (await fetch('/api/roster/search?q=' + encodeURIComponent(q))).json();
+      const box = $('suggestBox');
+      if (!data.results.length) { box.classList.add('hidden'); return; }
+      box.innerHTML = data.results.map((r) =>
+        `<button type="button" data-email="${esc(r.email)}" data-name="${esc(r.name)}">${esc(r.name)} <span class="muted">(${esc(r.email)})</span></button>`
+      ).join('');
+      box.classList.remove('hidden');
+      box.querySelectorAll('button').forEach((b) => b.onclick = () => {
+        $('emailInput').value = b.dataset.email;
+        $('nameInput').value = b.dataset.name;
+        box.classList.add('hidden');
+      });
+    } catch {}
+  }, 180);
+};
+
+$('saveId').onclick = () => {
+  const email = $('emailInput').value.trim().toLowerCase();
+  const name = $('nameInput').value.trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    $('idMsg').textContent = 'Enter a valid email address.';
+    return;
+  }
+  me = { email, name };
+  store.set('cp_email', email);
+  store.set('cp_name', name);
+  $('idMsg').textContent = '';
+  start();
+};
+
+async function attend(token, typed) {
+  $('attMsg').textContent = '';
+  try {
+    await post('/api/attend', { token, deviceId, typed });
+  } catch (e) {
+    $('attMsg').textContent = e.message;
+  }
+  refresh();
+}
+$('sendCode').onclick = () => attend($('codeInput').value.trim(), true);
+$('notDetectedBtn').onclick = async () => {
+  try { await post('/api/challenge/claim', { boxId: 0 }); refresh(); }
+  catch (e) { $('attMsg').textContent = e.message; }
+};
+
+// Offline-capable comment queue
+const getQueue = () => JSON.parse(store.get('cp_queue') || '[]');
+async function flushQueue() {
+  const q = getQueue();
+  while (q.length && navigator.onLine) {
+    try {
+      await post('/api/comment', q[0]);
+      q.shift();
+      store.set('cp_queue', JSON.stringify(q));
+    } catch (e) {
+      if (e instanceof TypeError) break;
+      q.shift();
+      store.set('cp_queue', JSON.stringify(q));
+    }
+  }
+  $('queueStatus').textContent = q.length ? `${q.length} comment(s) queued offline — auto-sending on reconnect.` : '';
+}
+$('sendComment').onclick = async () => {
+  const text = $('commentText').value.trim();
+  if (!text) return;
+  store.set('cp_queue', JSON.stringify([...getQueue(), { text, anonymous: $('anonCheck').checked }]));
+  $('commentText').value = '';
+  await flushQueue();
+  refresh();
+};
+addEventListener('online', () => { flushQueue(); refresh(); });
+
+let lastPhotoUrl = '';
+async function refresh() {
+  if (!me.email) return;
+  let s;
+  try { s = await (await fetch('/api/state?email=' + encodeURIComponent(me.email))).json(); }
+  catch { return; }
+
+  if (s.studentName) me.name = s.studentName;
+  $('who').innerHTML = `${esc(me.name || me.email)} · <a href="#" id="switchUser" style="color:#fff;text-decoration:underline">Switch</a>`;
+  $('switchUser').onclick = (e) => {
+    e.preventDefault();
+    store.set('cp_email', ''); store.set('cp_name', '');
+    location.reload();
+  };
+
+  // Attendance status
+  const st = $('attStatus');
+  if (s.present && s.status === 'pending') {
+    st.className = 'status warn';
+    st.textContent = 'Pending lecturer approval (email not on uploaded list)';
+  } else if (s.present && s.verified === 'collision') {
+    st.className = 'status bad';
+    st.textContent = `Collision on box #${s.claimedBoxId} — lecturer reviewing`;
+  } else if (s.present) {
+    st.className = 'status ok';
+    const tag = s.verified === 'claimed' ? ` (seat #${s.claimedBoxId} verified)` : '';
+    st.textContent = '✓ Marked present' + tag;
+  } else if (s.sessionOpen) {
+    st.className = 'status';
+    st.textContent = `Session open (${s.sessionTitle}) — not checked in yet`;
+  } else {
+    st.className = 'status';
+    st.textContent = 'No class session is open right now';
+  }
+  $('codeBox').classList.toggle('hidden', s.present || !s.sessionOpen);
+
+  // Photo Challenge view
+  const showChallenge = s.sessionOpen && s.challengeActive && s.present && s.photoUrl;
+  $('challengeBox').classList.toggle('hidden', !showChallenge);
+  if (showChallenge) {
+    if (lastPhotoUrl !== s.photoUrl) {
+      $('studentPhoto').src = s.photoUrl;
+      lastPhotoUrl = s.photoUrl;
+    }
+    const claims = s.boxClaims || {};
+    $('studentBoxes').innerHTML = (s.boxes || []).map((b) => {
+      const isMine = s.claimedBoxId === b.id;
+      const cnt = claims[String(b.id)] || 0;
+      const cls = isMine && cnt > 1 ? 'bbox conflict' : isMine ? 'bbox mine' : cnt > 1 ? 'bbox conflict' : 'bbox';
+      return `<div class="${cls}" data-bid="${b.id}" style="left:${b.x*100}%;top:${b.y*100}%;width:${b.w*100}%;height:${b.h*100}%"><span>#${b.id}${cnt ? ' · ' + cnt : ''}</span></div>`;
+    }).join('');
+    $('studentBoxes').querySelectorAll('.bbox').forEach((el) => {
+      el.onclick = async () => {
+        try { await post('/api/challenge/claim', { boxId: Number(el.dataset.bid) }); refresh(); }
+        catch (e) { $('attMsg').textContent = e.message; }
+      };
+    });
+    $('claimState').textContent = s.claimedBoxId === 0
+      ? 'Marked: not detected in a box'
+      : s.claimedBoxId
+        ? `Selected box #${s.claimedBoxId} (${s.verified})`
+        : 'Waiting for your tap';
+  }
+
+  // Poll
+  if (!s.poll) {
+    $('pollBody').innerHTML = '<p class="muted">No active poll right now.</p>';
+  } else {
+    const p = s.poll;
+    let html = `<p><b>${esc(p.question)}</b></p>`;
+    if (p.isOpen && (p.myVote === null || p.myVote === undefined)) {
+      html += p.options.map((o, i) => `<button class="opt" data-opt="${i}">${esc(o)}</button>`).join('');
+    } else if (p.isOpen) {
+      html += p.options.map((o, i) => `<div class="bar"><span><span>${esc(o)}${i === p.myVote ? ' ✓' : ''}</span></span></div>`).join('')
+        + '<p class="muted">Vote recorded. Results appear when closed.</p>';
+    } else {
+      const total = (p.counts || []).reduce((a, b) => a + b, 0) || 1;
+      html += p.options.map((o, i) => {
+        const cnt = (p.counts || [])[i] || 0;
+        return `<div class="bar"><i style="width:${100 * cnt / total}%"></i><span><span>${esc(o)}${i === p.myVote ? ' ✓' : ''}</span><b>${cnt}</b></span></div>`;
+      }).join('');
+    }
+    $('pollBody').innerHTML = html;
+    $('pollBody').querySelectorAll('.opt').forEach((b) => {
+      b.onclick = () => post('/api/vote', { option: Number(b.dataset.opt) }).then(refresh).catch((e) => alert(e.message));
+    });
+  }
+
+  // Comments
+  $('livePausedNote').classList.toggle('hidden', s.commentsLive);
+  $('commentList').innerHTML = s.commentsLive
+    ? (s.comments.slice().sort((a, b) => b.votes - a.votes).map((c) =>
+      `<li class="${c.answered ? 'done' : ''}"><div>${esc(c.text)}<div class="muted">${esc(c.author)}${c.answered ? ' · answered' : ''}</div></div>
+       <button class="ghost small" data-cid="${c.id}" ${c.voted ? 'disabled' : ''}>▲ ${c.votes}</button></li>`
+    ).join('') || '<li class="muted">No comments yet.</li>')
+    : '';
+  $('commentList').querySelectorAll('button').forEach((b) => {
+    b.onclick = () => post('/api/comment/upvote', { id: b.dataset.cid }).then(refresh);
+  });
+
+  // Homework feedback
+  $('hwTabBtn').classList.toggle('hidden', !s.myHomework);
+  if (s.myHomework) {
+    const r = s.myHomework.result;
+    const p = s.myHomework.classProfile;
+    $('hwBody').innerHTML = `
+      <p><span class="badge badge-${esc(r.card)}">${esc(r.card.toUpperCase())} CARD</span> · ${esc(r.card_reason)}</p>
+      <p><a href="${esc(r.repo_url)}" target="_blank">${esc(r.repo_url)}</a></p>
+      <h3>Summary</h3><p>${esc(r.review_summary)}</p>
+      <h3>Comparison with Class (${p.total} submissions, median README ${p.median_readme_chars} chars)</h3>
+      <p>${esc(r.class_comparison)}</p>`;
+  }
+}
+
+async function start() {
+  if (!me.email) return;
+  $('identity').classList.add('hidden');
+  $('navTabs').classList.remove('hidden');
+  $('app').classList.remove('hidden');
+  if (scannedToken) { const t = scannedToken; scannedToken = null; await attend(t, false); }
+  flushQueue();
+  refresh();
+  const ev = new EventSource('/api/events');
+  ev.onmessage = () => refresh();
+  setInterval(() => { if (document.visibilityState === 'visible') refresh(); }, 5000);
+}
+start();
+</script>
+</body>
+</html>
