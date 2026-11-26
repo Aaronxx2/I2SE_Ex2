@@ -27,7 +27,7 @@ Tested via `scripts/run_benchmarks.py` on `p1.jpeg`, `p2.jpeg`, `p3.jpeg`, `p11.
 1. **Testing overturned the naive cloud-first assumption:**
    - **Torchvision `fasterrcnn_resnet50_fpn_v2`** achieved a mean absolute error of **~1.8 students (~5.4%)** across all 5 photos in **1.2–1.4 seconds warm** per photo on CPU — with zero network dependency, zero `429 Too Many Requests` rate limits, and zero student photographs leaving the server.
    - **Gemini Vision (`gemini-3-flash-preview`)** initially suffered mid-JSON truncation (`char 356–358`) on `p1.jpeg` and `p11.jpeg` when default thinking collided with strict `responseSchema`. Adding `thinkingConfig: {"thinkingLevel": "MINIMAL"}` fixed JSON validity across 5/5 photos (`p2=35, p3=24, p11=41, p21=37`), though `p1` still produced a `93`-box hallucination outlier at `37.4s`.
-   - **OpenCV HOG** (`cv2.HOGDescriptor`) is removed in OpenCV `5.0.0` (though retained safely via `getattr` fallback for slim OpenCV 4.x deployments) and targets upright pedestrians rather than seated rows.
+   - **OpenCV HOG** (`cv2.HOGDescriptor`) was **rejected and removed**: it was dropped in OpenCV `5.0.0` and only targets upright pedestrians rather than seated lecture hall rows.
 2. **Selected Architecture (`HeadcountService` Adapter Pattern):**
    - Prefer **Torchvision Faster R-CNN v2** automatically whenever PyTorch/Torchvision is installed locally.
    - Automatically use **Gemini Vision** in slim cloud containers without PyTorch (`Dockerfile` / `render.yaml`), with automatic cross-provider fallback in `auto` mode.

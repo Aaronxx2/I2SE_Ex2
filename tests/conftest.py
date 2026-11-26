@@ -94,7 +94,7 @@ def bus() -> EventBus:
 
 @pytest.fixture
 def client(test_settings: Settings) -> TestClient:
-    app = create_app(test_settings)
+    app = create_app(test_settings, llm=FakeLLMProvider(available=True))
     with TestClient(app) as c:
         yield c
     app.state.container.store.close()

@@ -28,7 +28,7 @@ These use cases follow the prioritization emphasized in class: **Attendance Happ
 - **Preconditions:** Active session with student check-ins.
 - **Happy Path (Match):**
   1. Lecturer takes/uploads a photo of the lecture hall (`POST /api/teacher/attendance/photo`).
-  2. `HeadcountService` fixes EXIF orientation and runs person detection (`GeminiVisionHeadcount`, `TorchvisionFasterRCNNHeadcount`, or `OpenCVHogHeadcount`), returning `N` numbered boxes.
+  2. `HeadcountService` fixes EXIF orientation and runs person detection (`TorchvisionFasterRCNNHeadcount` or `GeminiVisionHeadcount`), returning `N` numbered boxes.
   3. Checked-in count (`50`) vs. photo count (`48`) is within tolerance -> badge shows `"Match within tolerance"`; no student action required.
 - **Exception Flow (Discrepancy -> Challenge Mode):**
   1. Checked-in count (`50`) significantly exceeds photo count (`30`) -> badge recommends **Trigger Challenge**.

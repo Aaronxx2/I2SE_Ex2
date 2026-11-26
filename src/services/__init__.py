@@ -6,7 +6,6 @@ from src.services.headcount_service import (
     GeminiVisionHeadcount,
     HeadcountProvider,
     HeadcountService,
-    OpenCVHogHeadcount,
     TorchvisionFasterRCNNHeadcount,
     prepare_image,
 )
@@ -27,7 +26,6 @@ __all__ = [
     "HomeworkBatchService",
     "LLMProvider",
     "LectureCoachService",
-    "OpenCVHogHeadcount",
     "QRTokenService",
     "RosterService",
     "SpreadsheetExporter",

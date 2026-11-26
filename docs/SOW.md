@@ -73,5 +73,5 @@ Design, verify, and demonstrate a **KISS (Keep It Simple, Stupid)**, mobile-frie
 | Poor classroom Wi-Fi / student on mobile data | Check-in stalls | Permanent public HTTPS deployment (`render.yaml` / `Dockerfile`), lightweight pages (<25 KB), 4-digit fallback code, offline comment queue in `localStorage`. |
 | Ephemeral tunnel URLs wipe `localStorage` | Students must re-enter email every week | Deploy on a fixed URL (`PUBLIC_URL` / Render) instead of ephemeral random tunnel URLs. |
 | QR link forwarded via WhatsApp to absent students | False attendance | QR token + 4-digit code rotate every 20s; 1-device-1-student guard (`409 Conflict`); photo headcount + Challenge cross-check. |
-| External LLM / API rate limit or missing key | Feature 1/4/5 stalls during demo | Every AI feature has a deterministic local fallback (`Torchvision` / `OpenCV`, local lecture delivery metrics, local GitHub checks + median comparison). |
+| External LLM / API rate limit or missing key | Feature 1/4/5 stalls during demo | Every AI feature has a deterministic local fallback (`Torchvision`, local lecture delivery metrics, local GitHub checks + median comparison). |
 | Classroom photo privacy concerns | Student resistance / regulatory risk | No facial recognition; bounding boxes only; photo URL locked to active Challenge; image file deleted immediately upon `Close session`. |

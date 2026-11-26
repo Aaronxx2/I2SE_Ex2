@@ -20,7 +20,7 @@ from src.services.engagement_service import EngagementService
 from src.services.headcount_service import HeadcountService
 from src.services.homework_batch_service import HomeworkBatchService
 from src.services.lecture_coach_service import LectureCoachService
-from src.services.llm_client import GeminiClient
+from src.services.llm_client import GeminiClient, LLMProvider
 from src.services.qr_service import QRTokenService
 from src.services.roster_service import RosterService
 from src.services.spreadsheet_exporter import SpreadsheetExporter
@@ -42,13 +42,13 @@ def _detect_lan_url(port: int) -> str:
 class AppContainer:
     """Holds initialized store, services, and event bus for dependency injection & testing."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, llm: LLMProvider | None = None) -> None:
         self.settings = settings
         self.store = SQLiteStore(settings.db_path)
         self.bus = EventBus()
         self.roster = RosterService(self.store)
         self.qr = QRTokenService(settings.qr_secret, rotate_seconds=settings.qr_rotate_seconds)
-        self.llm = GeminiClient(settings.gemini_api_key, model=settings.gemini_model)
+        self.llm: LLMProvider = llm or GeminiClient(settings.gemini_api_key, model=settings.gemini_model)
         self.headcount = HeadcountService(self.llm)
         self.exporter = SpreadsheetExporter()
 
@@ -76,10 +76,10 @@ class AppContainer:
         )
 
 
-def create_app(settings: Settings | None = None) -> Starlette:
+def create_app(settings: Settings | None = None, llm: LLMProvider | None = None) -> Starlette:
     """Create and wire the Starlette application."""
     cfg = settings or Settings()
-    container = AppContainer(cfg)
+    container = AppContainer(cfg, llm=llm)
     public_dir = cfg.base_dir / "public"
 
     def _is_teacher(req: Request) -> bool:
@@ -161,6 +161,7 @@ def create_app(settings: Settings | None = None) -> Starlette:
         poll = container.store.get_latest_poll()
         poll_dto = None
         if poll:
+            part = container.engagement.poll_participation(poll)
             poll_dto = {
                 "id": poll.id,
                 "question": poll.question,
@@ -168,6 +169,7 @@ def create_app(settings: Settings | None = None) -> Starlette:
                 "isOpen": poll.is_open,
                 "myVote": poll.votes.get(email),
                 "counts": None if poll.is_open else poll.counts(),
+                **part,
             }
 
         live_comments = container.engagement.is_live_enabled()
@@ -370,7 +372,7 @@ def create_app(settings: Settings | None = None) -> Starlette:
                         "options": poll.options,
                         "isOpen": poll.is_open,
                         "counts": poll.counts(),
-                        "totalVotes": len(poll.votes),
+                        **container.engagement.poll_participation(poll),
                     }
                     if poll
                     else None

@@ -47,6 +47,15 @@ def test_kiss_poll_single_vote_and_close(store, bus) -> None:
     latest = store.get_latest_poll()
     assert latest.counts() == [1, 0, 1]
 
+    # Without session or roster -> basis="none"
+    p_none = eng.poll_participation(latest)
+    assert p_none == {"totalVotes": 2, "classSize": 0, "classBasis": "none", "responseRatePct": None}
+
+    # With a 4-student roster -> 2/4 = 50.0%
+    roster.import_csv("email,name\ns1@example.com,S1\ns2@example.com,S2\ns3@example.com,S3\ns4@example.com,S4\n")
+    p_roster = eng.poll_participation(latest)
+    assert p_roster == {"totalVotes": 2, "classSize": 4, "classBasis": "roster", "responseRatePct": 50.0}
+
     eng.close_poll()
     with pytest.raises(ServiceError):
         eng.vote("s3@example.com", 0)

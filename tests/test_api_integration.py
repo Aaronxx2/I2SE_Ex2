@@ -40,15 +40,20 @@ def test_full_end_to_end_http_workflow(client: TestClient) -> None:
     photo_res = client.post(
         "/api/teacher/attendance/photo",
         headers=headers,
-        data={"provider": "opencv_hog"},
+        data={"provider": "gemini"},
         files={"photo": ("class.jpg", make_test_jpeg(), "image/jpeg")},
     )
     assert photo_res.status_code == 200
     assert client.post("/api/teacher/challenge/toggle", headers=headers, json={"active": True}).status_code == 200
 
-    # 6. Poll + comment
+    # 6. Poll + participation % + comment
     assert client.post("/api/teacher/poll", headers=headers, json={"question": "Pace?", "options": ["Fast", "OK"]}).status_code == 200
     assert client.post("/api/vote", json={"email": "dana@example.com", "option": 1}).status_code == 200
+    t_state = client.get("/api/teacher/state", headers=headers).json()
+    assert t_state["poll"]["totalVotes"] == 1
+    assert t_state["poll"]["classSize"] == 1
+    assert t_state["poll"]["classBasis"] == "present"
+    assert t_state["poll"]["responseRatePct"] == 100.0
     assert client.post("/api/comment", json={"email": "dana@example.com", "text": "Great demo"}).status_code == 200
 
     # 7. Export CSV & XLSX

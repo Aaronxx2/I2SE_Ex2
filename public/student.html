@@ -280,17 +280,22 @@ async function refresh() {
     $('pollBody').innerHTML = '<p class="muted">No active poll right now.</p>';
   } else {
     const p = s.poll;
-    let html = `<p><b>${esc(p.question)}</b></p>`;
+    const partMeta = p.responseRatePct !== null && p.responseRatePct !== undefined
+      ? `<p class="muted" style="margin:0 0 8px">${p.responseRatePct}% of class responded (${p.totalVotes}/${p.classSize} ${p.classBasis})</p>`
+      : (p.totalVotes ? `<p class="muted" style="margin:0 0 8px">${p.totalVotes} response(s)</p>` : '');
+    let html = `<p style="margin-bottom:4px"><b>${esc(p.question)}</b></p>${partMeta}`;
     if (p.isOpen && (p.myVote === null || p.myVote === undefined)) {
       html += p.options.map((o, i) => `<button class="opt" data-opt="${i}">${esc(o)}</button>`).join('');
     } else if (p.isOpen) {
       html += p.options.map((o, i) => `<div class="bar"><span><span>${esc(o)}${i === p.myVote ? ' ✓' : ''}</span></span></div>`).join('')
         + '<p class="muted">Vote recorded. Results appear when closed.</p>';
     } else {
-      const total = (p.counts || []).reduce((a, b) => a + b, 0) || 1;
+      const total = (p.counts || []).reduce((a, b) => a + b, 0);
+      const denom = total || 1;
       html += p.options.map((o, i) => {
         const cnt = (p.counts || [])[i] || 0;
-        return `<div class="bar"><i style="width:${100 * cnt / total}%"></i><span><span>${esc(o)}${i === p.myVote ? ' ✓' : ''}</span><b>${cnt}</b></span></div>`;
+        const optPct = total ? Math.round(100 * cnt / denom) : 0;
+        return `<div class="bar"><i style="width:${100 * cnt / denom}%"></i><span><span>${esc(o)}${i === p.myVote ? ' ✓' : ''}</span><b>${cnt} (${optPct}%)</b></span></div>`;
       }).join('');
     }
     $('pollBody').innerHTML = html;

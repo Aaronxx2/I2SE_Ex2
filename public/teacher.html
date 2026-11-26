@@ -58,9 +58,8 @@
           <input type="file" id="photoFile" accept="image/*" capture="environment">
           <select id="providerSelect" style="max-width:175px">
             <option value="auto">Auto (Local/Gemini)</option>
-            <option value="gemini">Gemini Vision</option>
             <option value="torchvision">Torchvision Local</option>
-            <option value="opencv_hog">OpenCV HOG</option>
+            <option value="gemini">Gemini Vision</option>
           </select>
           <button id="analyzePhotoBtn">Count Photo</button>
         </div>
@@ -279,9 +278,20 @@ async function refresh() {
   const p = state.poll;
   if (!p) $('pollResults').innerHTML = '<p class="muted">No poll launched yet.</p>';
   else {
-    const total = p.counts.reduce((a, b) => a + b, 0) || 1;
-    $('pollResults').innerHTML = `<p><b>${esc(p.question)}</b> <span class="muted">${p.totalVotes} vote(s) · ${p.isOpen ? 'OPEN' : 'CLOSED'}</span></p>`
-      + p.options.map((o, i) => `<div class="bar"><i style="width:${100 * p.counts[i] / total}%"></i><span><span>${esc(o)}</span><b>${p.counts[i]}</b></span></div>`).join('');
+    const total = p.counts.reduce((a, b) => a + b, 0);
+    const denom = total || 1;
+    const partLabel = p.responseRatePct !== null && p.responseRatePct !== undefined
+      ? `Class participation: <b>${p.responseRatePct}%</b> (${p.totalVotes}/${p.classSize} ${p.classBasis})`
+      : `${p.totalVotes} vote(s) (open a session or upload a roster to track class %)`;
+    const partBar = p.responseRatePct !== null && p.responseRatePct !== undefined
+      ? `<div class="bar" style="margin:6px 0 10px"><i style="width:${Math.min(100, p.responseRatePct)}%;background:#bbf7d0"></i><span><span>${partLabel}</span><b>${p.responseRatePct}%</b></span></div>`
+      : `<p class="muted" style="margin:4px 0 10px">${partLabel}</p>`;
+    $('pollResults').innerHTML = `<p style="margin-bottom:4px"><b>${esc(p.question)}</b> <span class="badge">${p.isOpen ? 'OPEN' : 'CLOSED'}</span></p>`
+      + partBar
+      + p.options.map((o, i) => {
+        const optPct = total ? Math.round(100 * p.counts[i] / denom) : 0;
+        return `<div class="bar"><i style="width:${100 * p.counts[i] / denom}%"></i><span><span>${esc(o)}</span><b>${p.counts[i]} (${optPct}%)</b></span></div>`;
+      }).join('');
   }
 
   $('toggleLiveCommentsBtn').textContent = `Live Feed: ${state.commentsLive ? 'ON' : 'OFF'}`;

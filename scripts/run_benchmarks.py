@@ -20,7 +20,6 @@ from src.config import Settings
 from src.events import EventBus
 from src.services.headcount_service import (
     GeminiVisionHeadcount,
-    OpenCVHogHeadcount,
     TorchvisionFasterRCNNHeadcount,
     prepare_image,
 )
@@ -37,7 +36,6 @@ async def benchmark_photos(cfg: Settings, llm: GeminiClient) -> list[dict]:
         print("No benchmark photos found in", photo_dir)
         return []
 
-    hog = OpenCVHogHeadcount()
     tv_fast = TorchvisionFasterRCNNHeadcount(score_threshold=0.40, model_variant="fasterrcnn")
     gemini_det = GeminiVisionHeadcount(llm)
 
@@ -47,16 +45,7 @@ async def benchmark_photos(cfg: Settings, llm: GeminiClient) -> list[dict]:
         jpeg_bytes, w, h = prepare_image(raw)
         row: dict = {"file": path.name, "width": w, "height": h, "bytes": len(jpeg_bytes)}
 
-        # 1. OpenCV HOG
-        t0 = time.perf_counter()
-        hog_boxes = await hog.detect_people(jpeg_bytes, w, h)
-        row["opencv_hog"] = {
-            "supported": hog.is_supported,
-            "count": len(hog_boxes),
-            "ms": int((time.perf_counter() - t0) * 1000),
-        }
-
-        # 2. Torchvision FasterRCNN
+        # 1. Torchvision FasterRCNN
         try:
             t0 = time.perf_counter()
             tv_boxes = await tv_fast.detect_people(jpeg_bytes, w, h)

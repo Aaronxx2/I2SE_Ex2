@@ -33,7 +33,7 @@ flowchart LR
     subgraph Data["Persistence & External Providers"]
         DB["SQLiteStore (WAL Mode)<br/>data/teaching_tool.db"]
         LLM["GeminiClient / LLMProvider"]
-        TV["Torchvision / OpenCV HOG"]
+        TV["Torchvision Faster R-CNN v2"]
         GH["GitHub Web & Raw Content"]
         GS["Google Sheets Webhook & CSV"]
     end
@@ -172,11 +172,6 @@ classDiagram
         +detect_people(jpeg_bytes, width, height) list~BoundingBox~
     }
 
-    class OpenCVHogHeadcount {
-        -HOGDescriptor _hog
-        +detect_people(jpeg_bytes, width, height) list~BoundingBox~
-    }
-
     class HeadcountService {
         -dict~str,HeadcountProvider~ providers
         +choose_provider(requested) HeadcountProvider
@@ -217,6 +212,7 @@ classDiagram
         +create_poll(question, options) Poll
         +vote(email, option_index) void
         +close_poll() void
+        +poll_participation(poll) dict
     }
 
     class LectureCoachService {
@@ -243,7 +239,6 @@ classDiagram
     LLMProvider <|.. GeminiClient
     HeadcountProvider <|.. GeminiVisionHeadcount
     HeadcountProvider <|.. TorchvisionFasterRCNNHeadcount
-    HeadcountProvider <|.. OpenCVHogHeadcount
     GeminiVisionHeadcount --> LLMProvider
     HeadcountService o-- HeadcountProvider
 
@@ -377,7 +372,7 @@ sequenceDiagram
 
 ## 4. Architectural Decisions Summary
 
-1. **Adapter Pattern for Headcounting (`HeadcountProvider`):** Decouples `AttendanceService` from whether detection runs in the cloud (`GeminiVisionHeadcount`), locally via deep learning (`TorchvisionFasterRCNNHeadcount`), or via lightweight OpenCV (`OpenCVHogHeadcount`).
+1. **Adapter Pattern for Headcounting (`HeadcountProvider`):** Decouples `AttendanceService` from whether detection runs locally via deep learning (`TorchvisionFasterRCNNHeadcount`) or in the cloud (`GeminiVisionHeadcount`).
 2. **SQLite WAL + Thread Lock over External DB Server:** Handles 60+ concurrent classroom check-ins without installing Postgres/Mongo, while remaining trivial to back up and test in isolation (`tmp_path` per test).
 3. **Permanent HTTPS URL + Client Offline Queue:** Eliminates the ephemeral tunnel domain bug where students lost `localStorage` identity every lecture.
 4. **Background `asyncio` Tasks + SSE:** Ensures long operations (batch GitHub + LLM reviews) never block the HTTP event loop (addressing the non-blocking server lesson discussed in Lecture 2).

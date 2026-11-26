@@ -175,55 +175,12 @@ class TorchvisionFasterRCNNHeadcount(HeadcountProvider):
         return await asyncio.to_thread(_run)
 
 
-class OpenCVHogHeadcount(HeadcountProvider):
-    """Pure OpenCV HOG baseline detector (zero external weights, fast offline fallback)."""
-
-    name = "opencv_hog"
-
-    def __init__(self) -> None:
-        self._hog = None
-        hog_cls = getattr(cv2, "HOGDescriptor", None)
-        if hog_cls is not None:
-            hog = hog_cls()
-            hog.setSVMDetector(cv2.HOGDescriptor_getDefaultPeopleDetector())
-            self._hog = hog
-
-    @property
-    def is_supported(self) -> bool:
-        return self._hog is not None
-
-    async def detect_people(self, jpeg_bytes: bytes, width: int, height: int) -> list[BoundingBox]:
-        if self._hog is None:
-            return []
-        arr = np.frombuffer(jpeg_bytes, dtype=np.uint8)
-        img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-        if img is None:
-            return []
-        h_img, w_img = img.shape[:2]
-        rects, weights = self._hog.detectMultiScale(img, winStride=(8, 8), padding=(8, 8), scale=1.05)
-        boxes: list[BoundingBox] = []
-        for idx, (x, y, w, h) in enumerate(rects):
-            conf = float(weights[idx]) if idx < len(weights) else 0.5
-            boxes.append(
-                BoundingBox(
-                    id=len(boxes) + 1,
-                    x=round(max(0.0, x / w_img), 4),
-                    y=round(max(0.0, y / h_img), 4),
-                    w=round(min(1.0, w / w_img), 4),
-                    h=round(min(1.0, h / h_img), 4),
-                    confidence=round(min(1.0, max(0.0, conf)), 3),
-                )
-            )
-        return boxes
-
-
 class HeadcountService:
     """Facade selecting among configured HeadcountProvider implementations."""
 
     def __init__(self, llm: LLMProvider, enable_torchvision: bool = True) -> None:
         self.providers: dict[str, HeadcountProvider] = {
             "gemini": GeminiVisionHeadcount(llm),
-            "opencv_hog": OpenCVHogHeadcount(),
         }
         if enable_torchvision and importlib.util.find_spec("torchvision") is not None:
             self.providers["torchvision"] = TorchvisionFasterRCNNHeadcount()
@@ -241,7 +198,7 @@ class HeadcountService:
             return self.providers["torchvision"]
         if self._llm.is_available:
             return self.providers["gemini"]
-        return self.providers["opencv_hog"]
+        raise RuntimeError("No headcount provider available: install torchvision or set GEMINI_API_KEY.")
 
     async def count(self, raw_bytes: bytes, requested_provider: str = "auto") -> tuple[bytes, str, list[BoundingBox], int]:
         """Normalize image orientation, run selected detector (with automatic fallback in 'auto' mode)."""
@@ -255,7 +212,7 @@ class HeadcountService:
         except Exception:
             if req != "auto":
                 raise
-            for fallback_name in ("torchvision", "gemini", "opencv_hog"):
+            for fallback_name in ("torchvision", "gemini"):
                 fb = self.providers.get(fallback_name)
                 if fb and fb is not provider:
                     if fallback_name == "gemini" and not self._llm.is_available:

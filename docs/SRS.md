@@ -21,7 +21,7 @@
 - **FR1.2 Email Identity & Persistence:** Students sign in once with their email (assisted by roster autocomplete); the browser persists `cp_email` and `cp_device` in `localStorage`.
 - **FR1.3 Rotating QR + Scan Grace Ticket:** When a session is open, the lecturer dashboard generates an SVG QR code and 4-digit numeric fallback code rotating every `20s`. Scanning issues a 3-minute per-device ticket (`POST /api/ticket`) so first-time typing never fails due to code expiry.
 - **FR1.4 Anti-Proxy & Unlisted Handling:** Each check-in enforces one student per email per session and prevents one `deviceId` from marking a second email (`409`). Listed students are marked `present`; unlisted emails (when a roster exists) are marked `pending` for 1-click lecturer approval.
-- **FR1.5 Photo Headcount:** The lecturer uploads a classroom photo. `HeadcountService` normalizes EXIF orientation, counts visible people (via Gemini Vision, Torchvision, or OpenCV fallback), and computes `discrepancy_abs` and `discrepancy_pct` against checked-in count. The lecturer may manually add or remove boxes.
+- **FR1.5 Photo Headcount:** The lecturer uploads a classroom photo. `HeadcountService` normalizes EXIF orientation, counts visible people (via local Torchvision Faster R-CNN v2 or Gemini Vision), and computes `discrepancy_abs` and `discrepancy_pct` against checked-in count. The lecturer may manually add or remove boxes.
 - **FR1.6 Pigeonhole Challenge & Human-in-the-Loop:** If discrepancy exceeds tolerance (`max(2, 10%)`), the lecturer can activate **Challenge**. The boxed photo is shown to checked-in students (`GET /uploads/{filename}`), who tap their seat box (`1..N`) or `"I am not in a box"`. Single-claimed boxes become `claimed`; multi-claimed boxes become `collision` for manual lecturer resolution (`POST /api/teacher/challenge/resolve`).
 - **FR1.7 Privacy Cleanup:** Closing a session (`POST /api/teacher/session/close`) deletes the temporary classroom photograph from `data/uploads/` and blocks `/uploads/...`.
 - **FR1.8 Online & Offline Spreadsheets:** The lecturer can export multi-session Attendance & Comments as UTF-8 BOM `.csv` or native 2-sheet `.xlsx`, and configure a Google Apps Script webhook URL for real-time Google Sheets row insertion.
@@ -33,7 +33,7 @@
 
 ### Feature 3 — On-the-Spot KISS Polls
 - **FR3.1** The lecturer launches a poll with 1 question and 2–4 options (via 1-click quick templates or custom input).
-- **FR3.2** Students vote once per poll; results stay hidden on student phones until closed (preventing herd bias) and update live on the lecturer dashboard via SSE.
+- **FR3.2** Students vote once per poll; results stay hidden on student phones until closed (preventing herd bias) and update live on the lecturer dashboard via SSE, including the **class participation percentage** (`totalVotes / present_or_roster`).
 
 ### Feature 4 — Lecturer Lecture Coach (ML Summary & Feedback)
 - **FR4.1** The lecturer uploads a Zoom JSON transcript (`result.dataList`), `.vtt`, `.srt`, `.txt`, pasted text, or a short (`<= 18 MB`) audio/video clip.

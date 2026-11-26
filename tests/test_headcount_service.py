@@ -7,7 +7,6 @@ import pytest
 from src.services.headcount_service import (
     GeminiVisionHeadcount,
     HeadcountService,
-    OpenCVHogHeadcount,
     prepare_image,
 )
 from tests.conftest import FakeLLMProvider, make_test_jpeg
@@ -44,27 +43,22 @@ async def test_gemini_vision_headcount_normalizes_boxes() -> None:
 
 
 @pytest.mark.anyio
-async def test_opencv_hog_and_auto_selection() -> None:
+async def test_provider_selection_and_unavailable_error() -> None:
     llm_off = FakeLLMProvider(available=False)
     svc = HeadcountService(llm_off, enable_torchvision=False)
-    assert svc.choose_provider("auto").name == "opencv_hog"
-
-    _, provider_name, boxes, latency_ms = await svc.count(make_test_jpeg(320, 240), requested_provider="opencv_hog")
-    assert provider_name == "opencv_hog"
-    assert isinstance(boxes, list)
-    assert latency_ms >= 0
+    with pytest.raises(RuntimeError):
+        svc.choose_provider("auto")
+    with pytest.raises(ValueError):
+        svc.choose_provider("opencv_hog")
 
     llm_on = FakeLLMProvider(available=True)
     svc_on = HeadcountService(llm_on, enable_torchvision=False)
     assert svc_on.choose_provider("auto").name == "gemini"
-    _, p2, boxes2, _ = await svc_on.count(make_test_jpeg(320, 240), requested_provider="auto")
+    _, p2, boxes2, latency_ms = await svc_on.count(make_test_jpeg(320, 240), requested_provider="auto")
     assert p2 == "gemini"
     assert len(boxes2) == 2
+    assert latency_ms >= 0
 
     svc_tv = HeadcountService(llm_on, enable_torchvision=True)
     if "torchvision" in svc_tv.providers:
         assert svc_tv.choose_provider("auto").name == "torchvision"
-
-    # Ensure OpenCVHogHeadcount standalone works directly
-    hog = OpenCVHogHeadcount()
-    assert await hog.detect_people(b"not-an-image", 10, 10) == []

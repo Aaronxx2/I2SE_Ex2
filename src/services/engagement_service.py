@@ -93,3 +93,23 @@ class EngagementService:
         if poll and poll.is_open:
             self.store.close_poll(poll.id)
             self.bus.publish("poll_closed", {"id": poll.id})
+
+    def poll_participation(self, poll: Poll) -> dict[str, int | float | str | None]:
+        """Compute poll response rate against checked-in class size (or roster size fallback)."""
+        total_votes = len(poll.votes)
+        active = self.store.get_active_session()
+        present_count = sum(1 for a in (active.attendance if active else []) if a.status != "removed")
+        roster_count = self.roster.roster_size()
+        if present_count > 0:
+            class_size, basis = present_count, "present"
+        elif roster_count > 0:
+            class_size, basis = roster_count, "roster"
+        else:
+            class_size, basis = 0, "none"
+        pct = round(min(100.0, (100.0 * total_votes) / class_size), 1) if class_size > 0 else None
+        return {
+            "totalVotes": total_votes,
+            "classSize": class_size,
+            "classBasis": basis,
+            "responseRatePct": pct,
+        }
