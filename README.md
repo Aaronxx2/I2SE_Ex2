@@ -43,7 +43,6 @@ This project is a single, zero-install, mobile-first web application combining *
 | 8. Demo Guide & 60s Script | [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) |
 | 9. Conclusion & Results | [docs/CONCLUSION.md](docs/CONCLUSION.md) |
 | 10. Live Google Sheets Sync Script | [docs/google_apps_script.gs](docs/google_apps_script.gs) |
-| Demo Video (60s Walkthrough) | `_[Add YouTube / Drive link before Google Form submission]_` |
 
 ---
 
