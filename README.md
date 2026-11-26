@@ -1,7 +1,6 @@
 # Web-Based Teaching Tool — Intro2SE (Ex2)
 
 **Course:** Introduction to Software Engineering (OOP / OOD) — Ariel University  
-**Author:** `[Student Name]` (Solo) · **Deadline:** 25/11/2026  
 
 ---
 
