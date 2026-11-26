@@ -39,8 +39,8 @@
         <h3>Class Roster &amp; Google Sheets</h3>
         <p class="muted" id="rosterInfo">0 students loaded</p>
         <div class="row" style="margin-bottom:8px">
-          <input type="file" id="rosterFile" accept=".csv" style="flex:1">
-          <button class="ghost small" id="uploadRosterBtn">Upload CSV</button>
+          <input type="file" id="rosterFile" accept=".csv,.xlsx" style="flex:1">
+          <button class="ghost small" id="uploadRosterBtn">Upload CSV/XLSX</button>
         </div>
         <div class="row" style="margin-bottom:8px">
           <input type="url" id="sheetUrlInput" placeholder="Or paste Google Sheet URL…">
@@ -146,7 +146,7 @@
       <p class="muted">Import the class submissions CSV / Google Sheet (or paste GitHub URLs), inspect repositories asynchronously, and generate anonymized comparative class reviews.</p>
       <textarea id="hwRubric" placeholder="Assignment rubric &amp; expectations (e.g. README, architecture, unit tests, demo video)…"></textarea>
       <div class="row" style="margin-bottom:8px">
-        <input type="file" id="hwCsvFile" accept=".csv,.txt">
+        <input type="file" id="hwCsvFile" accept=".csv,.xlsx,.txt">
         <input type="url" id="hwSheetUrl" placeholder="Or Google Sheet link with repo submissions…">
         <input type="number" id="hwMaxRepos" value="15" min="1" max="100" style="max-width:110px" title="Max repos per batch">
         <button id="runBatchBtn">Run Batch Review</button>

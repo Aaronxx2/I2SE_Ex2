@@ -406,7 +406,8 @@ def create_app(settings: Settings | None = None, llm: LLMProvider | None = None)
                 if upload is None:
                     raise ServiceError("Choose a CSV file first.", 400)
                 raw = await upload.read()
-                count = container.roster.import_csv(raw.decode("utf-8-sig", errors="replace"))
+                text = container.exporter.decode_table_upload(raw, getattr(upload, "filename", "") or "")
+                count = container.roster.import_csv(text)
             else:
                 body = await _json_body(req)
                 if body.get("sheetUrl"):
@@ -588,7 +589,8 @@ def create_app(settings: Settings | None = None, llm: LLMProvider | None = None)
                 if file_obj is None:
                     raise ServiceError("Upload a CSV file of repository submissions.", 400)
                 raw = await file_obj.read()
-                subs = container.homework.parse_submissions_input(raw.decode("utf-8-sig", errors="replace"))
+                text = container.exporter.decode_table_upload(raw, getattr(file_obj, "filename", "") or "")
+                subs = container.homework.parse_submissions_input(text)
             else:
                 body = await _json_body(req)
                 rubric = str(body.get("rubric", ""))

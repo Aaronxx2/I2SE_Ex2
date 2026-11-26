@@ -74,8 +74,9 @@ class HomeworkBatchService:
             return []
 
         first_line = cleaned.splitlines()[0]
-        if "," in first_line and ("github" in cleaned.lower() or "email" in first_line.lower() or "timestamp" in first_line.lower()):
-            reader = csv.DictReader(io.StringIO(cleaned))
+        delimiter = "\t" if "\t" in first_line and "," not in first_line else ","
+        if delimiter in first_line and ("github" in cleaned.lower() or "email" in first_line.lower() or "timestamp" in first_line.lower()):
+            reader = csv.DictReader(io.StringIO(cleaned), delimiter=delimiter)
             if reader.fieldnames:
                 headers = list(reader.fieldnames)
                 email_col = next((h for h in headers if "email" in h.lower() or "דוא" in h), None)

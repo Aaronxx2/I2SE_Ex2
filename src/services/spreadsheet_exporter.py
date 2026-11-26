@@ -5,14 +5,31 @@ from __future__ import annotations
 import csv
 import io
 import re
+import xml.etree.ElementTree as ET
 import zipfile
 from xml.sax.saxutils import escape
 
 import httpx
 
-from src.models import AttendanceSession, Comment
+from src.models import AttendanceSession, Comment, ServiceError
 
 INVALID_XML_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+CELL_COL_RE = re.compile(r"([A-Za-z]+)")
+
+
+def _col_index(cell_ref: str) -> int | None:
+    """Convert an Excel cell reference ('E2') to a 0-based column index (4)."""
+    m = CELL_COL_RE.match(cell_ref or "")
+    if not m:
+        return None
+    idx = 0
+    for ch in m.group(1).upper():
+        idx = idx * 26 + (ord(ch) - 64)
+    return idx - 1
+
+
+def _local_tag(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1] if "}" in tag else tag
 
 
 def _xml_safe(value: object) -> str:
@@ -169,6 +186,75 @@ class SpreadsheetExporter:
             zf.writestr("xl/worksheets/sheet1.xml", att_xml)
             zf.writestr("xl/worksheets/sheet2.xml", com_xml)
         return out.getvalue()
+
+    @staticmethod
+    def xlsx_to_csv(raw_bytes: bytes) -> str:
+        """Convert the first worksheet of an .xlsx workbook to CSV text using Python stdlib."""
+        try:
+            with zipfile.ZipFile(io.BytesIO(raw_bytes), "r") as zf:
+                names = set(zf.namelist())
+                shared_strings: list[str] = []
+                if "xl/sharedStrings.xml" in names:
+                    ss_root = ET.fromstring(zf.read("xl/sharedStrings.xml"))
+                    for si in ss_root:
+                        if _local_tag(si.tag) != "si":
+                            continue
+                        parts = [el.text or "" for el in si.iter() if _local_tag(el.tag) == "t"]
+                        shared_strings.append("".join(parts))
+
+                sheet_name = "xl/worksheets/sheet1.xml"
+                if sheet_name not in names:
+                    candidates = sorted(n for n in names if n.startswith("xl/worksheets/sheet") and n.endswith(".xml"))
+                    if not candidates:
+                        raise ServiceError("No worksheet found inside .xlsx file.", 400)
+                    sheet_name = candidates[0]
+
+                ws_root = ET.fromstring(zf.read(sheet_name))
+                rows: list[list[str]] = []
+                for row_el in ws_root.iter():
+                    if _local_tag(row_el.tag) != "row":
+                        continue
+                    row_vals: list[str] = []
+                    for c_el in row_el:
+                        if _local_tag(c_el.tag) != "c":
+                            continue
+                        c_idx = _col_index(c_el.attrib.get("r", ""))
+                        if c_idx is None:
+                            c_idx = len(row_vals)
+                        while len(row_vals) <= c_idx:
+                            row_vals.append("")
+                        c_type = c_el.attrib.get("t", "")
+                        val = ""
+                        if c_type == "inlineStr":
+                            val = "".join(el.text or "" for el in c_el.iter() if _local_tag(el.tag) == "t")
+                        else:
+                            v_el = next((ch for ch in c_el if _local_tag(ch.tag) == "v"), None)
+                            raw_v = (v_el.text or "") if v_el is not None else ""
+                            if c_type == "s" and raw_v.isdigit():
+                                s_idx = int(raw_v)
+                                val = shared_strings[s_idx] if 0 <= s_idx < len(shared_strings) else raw_v
+                            else:
+                                val = raw_v
+                        row_vals[c_idx] = val
+                    if any(cell.strip() for cell in row_vals):
+                        rows.append(row_vals)
+        except ServiceError:
+            raise
+        except Exception as exc:
+            raise ServiceError("Could not read .xlsx spreadsheet. Please upload a valid .xlsx or .csv file.", 400) from exc
+
+        buf = io.StringIO()
+        writer = csv.writer(buf, lineterminator="\n")
+        for r in rows:
+            writer.writerow(r)
+        return buf.getvalue()
+
+    @classmethod
+    def decode_table_upload(cls, raw_bytes: bytes, filename: str = "") -> str:
+        """Decode an uploaded .csv, .txt, or .xlsx file into CSV text."""
+        if raw_bytes[:2] == b"PK" or filename.lower().endswith(".xlsx"):
+            return cls.xlsx_to_csv(raw_bytes)
+        return raw_bytes.decode("utf-8-sig", errors="replace")
 
     @staticmethod
     async def push_to_google_sheets(webhook_url: str, payload: dict) -> bool:
