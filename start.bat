@@ -1,5 +1,5 @@
 @echo off
-title ClassPulse (Ex2)
+title I2SE Ex2 — Web-Based Teaching Tool
 cd /d "%~dp0"
 where python >nul 2>nul
 if errorlevel 1 (

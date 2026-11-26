@@ -1,4 +1,4 @@
-# Demo Script — ClassPulse (Ex2)
+# Demo Script — Web-Based Teaching Tool (Ex2)
 
 This guide covers both the **8-minute live classroom / defense demo** and a **60-second screen recording** for the GitHub README.
 
@@ -36,7 +36,7 @@ This guide covers both the **8-minute live classroom / defense demo** and a **60
 
 ## Part B: 60-Second Video Script (For Submission Form `Additional materials`)
 
-- **0:00–0:10:** Intro slide / README — *"ClassPulse: KISS web teaching tool for physical classes."*
+- **0:00–0:10:** Intro slide / README — *"KISS web-based teaching tool for physical classes."*
 - **0:10–0:25:** Lecturer opens session -> student scans rotating QR by email -> live count updates + XLSX export.
 - **0:25–0:40:** Lecturer uploads classroom photo -> auto-headcount flags mismatch -> Challenge mode box click & collision resolve.
 - **0:40–0:50:** 1-click KISS poll + offline-queued comment.

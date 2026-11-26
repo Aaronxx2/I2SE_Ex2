@@ -25,7 +25,7 @@ def _ensure_teacher_key(data_dir: Path) -> str:
 
 @dataclass
 class Settings:
-    """Runtime settings for ClassPulse."""
+    """Runtime settings for the Web-Based Teaching Tool."""
 
     base_dir: Path = field(default_factory=lambda: Path(__file__).resolve().parent.parent)
     host: str = field(default_factory=lambda: os.environ.get("HOST", "0.0.0.0"))
@@ -54,7 +54,7 @@ class Settings:
         self.data_dir.mkdir(parents=True, exist_ok=True)
 
         if self.db_path is None:
-            self.db_path = self.data_dir / "classpulse.db"
+            self.db_path = self.data_dir / "teaching_tool.db"
         else:
             self.db_path = Path(self.db_path)
 

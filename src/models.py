@@ -1,4 +1,4 @@
-"""Domain models for ClassPulse."""
+"""Domain models for the Web-Based Teaching Tool."""
 
 from __future__ import annotations
 

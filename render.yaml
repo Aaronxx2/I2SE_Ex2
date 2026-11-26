@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: classpulse-ex2
+    name: i2se-ex2-teaching-tool
     runtime: docker
     plan: free
     autoDeploy: true

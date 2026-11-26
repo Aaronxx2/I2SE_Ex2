@@ -1,4 +1,4 @@
-# Testing Strategy & Verification Results — ClassPulse
+# Testing Strategy & Verification Results — Web-Based Teaching Tool (Ex2)
 
 The testing suite mirrors the modular architecture in [ARCHITECTURE.md](ARCHITECTURE.md), verifying every domain class in isolation, end-to-end HTTP workflows, classroom concurrency under load, and accuracy against the real course datasets.
 

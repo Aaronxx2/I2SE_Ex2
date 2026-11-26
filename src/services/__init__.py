@@ -1,4 +1,4 @@
-"""Domain services for ClassPulse."""
+"""Domain services for the Web-Based Teaching Tool."""
 
 from src.services.attendance_service import AttendanceService
 from src.services.engagement_service import EngagementService

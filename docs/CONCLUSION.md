@@ -1,14 +1,14 @@
-# Conclusion & Results Summary — ClassPulse (Ex2)
+# Conclusion & Results Summary — Web-Based Teaching Tool (Ex2)
 
 ---
 
 ## 1. Summary of Results
 
-ClassPulse delivers an end-to-end, zero-install web application and complete software engineering specification for physical university classrooms. Rather than treating Ex2 as a pure coding exercise, the project followed **Design-First -> Find & Compose -> Real-Data Benchmarking -> KISS Implementation**:
+This project delivers an end-to-end, zero-install web application and complete software engineering specification for physical university classrooms. Rather than treating Ex2 as a pure coding exercise, the project followed **Design-First -> Find & Compose -> Real-Data Benchmarking -> KISS Implementation**:
 
 - **Attendance & Photo Verification (Feature 1):** Replaced fragile ID-number inputs with email identification compatible with the course's real 104-student Moodle roster (handling both `gmail.com` and non-Gmail academic domains). Rotating 20s QR codes with a 3-minute scan ticket, 1-device anti-proxy checks, and **60 concurrent check-ins verified with zero SQLite WAL lock errors** cover the Happy Case cleanly. On Boaz's 5 real classroom photos, local **Torchvision Faster R-CNN v2** counted within **~1.8 students (~5.4% MAE)** in **~1.2–1.4s** warm inference without uploading student photos to third-party servers, with **Pigeonhole Challenge** resolving remaining mismatches via 1-tap box claims.
 - **Spreadsheets & Engagement (Features 1–3):** Delivered live Google Sheets sync via a 15-line Apps Script webhook, offline UTF-8 BOM CSV and native two-sheet `.xlsx` export, offline-queued comments with a lecturer `Live Feed ON/OFF` distraction toggle, and 1-click KISS polls over SSE.
-- **Lecturer Lecture Coach (Feature 4):** Tested on Boaz's 93-minute lecture (`11,409` words), ClassPulse extracted exact timestamps, separated Ex2 from Ex4 (including the Feature 5 correction), measured speaking pace (`121.5 WPM`, `178` fillers), and extracted concrete action items in **8–14 seconds** — directly eliminating the hallucinations of Zoom's built-in summary.
+- **Lecturer Lecture Coach (Feature 4):** Tested on Boaz's 93-minute lecture (`11,409` words), the Lecture Coach extracted exact timestamps, separated Ex2 from Ex4 (including the Feature 5 correction), measured speaking pace (`121.5 WPM`, `178` fillers), and extracted concrete action items in **8–14 seconds** — directly eliminating the hallucinations of Zoom's built-in summary.
 - **Batch GitHub Homework Reviewer (Feature 5):** Tested on 8 real repositories from the class's 54-repo Ex1 sheet (`50.1s` total), handling `.git`, `/tree/main`, and `/blob/...` URLs cleanly while producing Green/Yellow/Red cards, an anonymized class profile (`8,881`-char median README), and per-student comparative review reports.
 
 ---

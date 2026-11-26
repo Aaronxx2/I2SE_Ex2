@@ -1,4 +1,4 @@
-# ClassPulse — Web-Based Teaching Tool (Ex2)
+# Web-Based Teaching Tool — Intro2SE (Ex2)
 
 **Course:** Introduction to Software Engineering (OOP / OOD) — Ariel University  
 **Author:** `[Student Name]` (Solo) · **Deadline:** 25/11/2026  
@@ -11,7 +11,7 @@ Physical university lectures still rely on slow, scattered, and LLM-unfriendly w
 
 ## Solution (KISS & Design-First)
 
-**ClassPulse** is a single, zero-install, mobile-first web application combining **email-based attendance with privacy-preserving photo headcount verification**, **live/offline comments**, **1-click KISS polls**, a **lecturer-oriented Lecture Coach**, and an **async Batch GitHub Homework Reviewer**.
+This project is a single, zero-install, mobile-first web application combining **email-based attendance with privacy-preserving photo headcount verification**, **live/offline comments**, **1-click KISS polls**, a **lecturer-oriented Lecture Coach**, and an **async Batch GitHub Homework Reviewer**.
 
 | # | Feature | Priority | Implementation Highlights |
 |---|---|---|---|

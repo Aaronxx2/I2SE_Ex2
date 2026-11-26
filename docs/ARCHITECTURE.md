@@ -1,10 +1,10 @@
-# System Architecture & UML Design — ClassPulse
+# System Architecture & UML Design — Web-Based Teaching Tool (Ex2)
 
 ---
 
 ## 1. High-Level Software Components
 
-ClassPulse follows a clean **modular layered architecture** inside a single deployable ASGI process (KISS — zero distributed message broker or microservice overhead), exposing a pure OOP service layer behind a thin Starlette HTTP/SSE boundary.
+The application follows a clean **modular layered architecture** inside a single deployable ASGI process (KISS — zero distributed message broker or microservice overhead), exposing a pure OOP service layer behind a thin Starlette HTTP/SSE boundary.
 
 ```mermaid
 flowchart LR
@@ -31,7 +31,7 @@ flowchart LR
     end
 
     subgraph Data["Persistence & External Providers"]
-        DB["SQLiteStore (WAL Mode)<br/>data/classpulse.db"]
+        DB["SQLiteStore (WAL Mode)<br/>data/teaching_tool.db"]
         LLM["GeminiClient / LLMProvider"]
         TV["Torchvision / OpenCV HOG"]
         GH["GitHub Web & Raw Content"]

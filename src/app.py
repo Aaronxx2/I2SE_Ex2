@@ -1,4 +1,4 @@
-"""Starlette ASGI web application exposing ClassPulse student, lecturer, and SSE endpoints."""
+"""Starlette ASGI web application exposing student, lecturer, and SSE endpoints."""
 
 from __future__ import annotations
 
@@ -307,7 +307,7 @@ def create_app(settings: Settings | None = None) -> Starlette:
         gaps_li = "".join(f"<li>{html.escape(g)}</li>" for g in item.gaps) or "<li>None flagged</li>"
         body = f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Homework Review — {html.escape(item.email)}</title><link rel="stylesheet" href="/style.css"></head>
-<body><header><h1>ClassPulse — Homework Review</h1><span class="badge badge-{html.escape(item.card)}">{html.escape(item.card.upper())} CARD</span></header>
+<body><header><h1>Homework Review</h1><span class="badge badge-{html.escape(item.card)}">{html.escape(item.card.upper())} CARD</span></header>
 <main><section class="card"><h2>Repository</h2>
 <p><b>Student:</b> {html.escape(item.email)}<br>
 <b>Repo:</b> <a href="{html.escape(item.repo_url)}" target="_blank">{html.escape(item.repo_url)}</a><br>
@@ -622,7 +622,7 @@ def create_app(settings: Settings | None = None) -> Starlette:
         return Response(
             payload,
             media_type="text/csv; charset=utf-8",
-            headers={"Content-Disposition": 'attachment; filename="classpulse_attendance.csv"'},
+            headers={"Content-Disposition": 'attachment; filename="attendance.csv"'},
         )
 
     async def api_teacher_export_xlsx(req: Request) -> Response:
@@ -634,7 +634,7 @@ def create_app(settings: Settings | None = None) -> Starlette:
         return Response(
             payload,
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            headers={"Content-Disposition": 'attachment; filename="classpulse_attendance.xlsx"'},
+            headers={"Content-Disposition": 'attachment; filename="attendance.xlsx"'},
         )
 
     async def api_teacher_sheets_webhook(req: Request) -> JSONResponse:

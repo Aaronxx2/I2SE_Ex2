@@ -1,4 +1,4 @@
-# Main Use Cases (Client Stories) — ClassPulse
+# Main Use Cases (Client Stories) — Web-Based Teaching Tool (Ex2)
 
 These use cases follow the prioritization emphasized in class: **Attendance Happy Case first**, followed by **Photo Verification & Challenge**, **Spreadsheet Sync**, **Comments**, **Polls**, **Lecture Coach**, and **Batch Homework Review**.
 

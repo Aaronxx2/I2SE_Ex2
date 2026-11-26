@@ -40,7 +40,7 @@ def test_scan_ticket_ttl_and_single_use() -> None:
 
 
 def test_render_svg_valid() -> None:
-    svg = QRTokenService.render_svg("https://classpulse.example.com/?t=abc123")
+    svg = QRTokenService.render_svg("https://teaching-tool.example.com/?t=abc123")
     assert svg.startswith("<svg ")
     assert "</svg>" in svg
     assert "<path d=" in svg

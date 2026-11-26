@@ -1,6 +1,6 @@
-# Statement of Work (SoW) — ClassPulse
+# Statement of Work (SoW) — Web-Based Teaching Tool (Ex2)
 
-**Project:** ClassPulse — Web-Based Teaching Assistant Tool (Ex2, Intro2SE)  
+**Project:** Web-Based Teaching Assistant Tool (Ex2, Intro2SE)  
 **Client:** Course Lecturer (Physical Classroom Lectures)  
 **Author:** `[Student Name]` (Solo)  
 **Target Delivery:** 25/11/2026  

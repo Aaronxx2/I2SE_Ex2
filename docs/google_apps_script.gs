@@ -5,7 +5,7 @@
  * 1. Create a Google Sheet -> Extensions -> Apps Script.
  * 2. Paste this script and click Deploy -> New deployment -> Web app.
  * 3. Execute as: "Me", Who has access: "Anyone".
- * 4. Copy the Web App URL into ClassPulse -> Lecturer -> "Apps Script Google Sheets Webhook URL".
+ * 4. Copy the Web App URL into the Lecturer Dashboard -> "Apps Script Google Sheets Webhook URL".
  */
 function doPost(e) {
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];

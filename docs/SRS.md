@@ -1,4 +1,4 @@
-# Software Requirements Specification (SRS) — ClassPulse
+# Software Requirements Specification (SRS) — Web-Based Teaching Tool (Ex2)
 
 **Version:** 2.0 (Aligned 100% with implemented codebase)  
 **Target Environment:** Standard smartphone browsers (iOS Safari / Android Chrome) & Lecturer laptop browser  
@@ -43,7 +43,7 @@
 - **FR5.1** The lecturer uploads a submissions CSV, pastes a Google Sheet URL (such as the Ex1 submissions sheet), or pastes repo URLs alongside an assignment rubric.
 - **FR5.2** An async background job normalizes messy GitHub URLs (`.git`, `/tree/...`, `/blob/...`), checks repository reachability (`200` vs `404`), README presence/length, and test/docs signals, assigning **Green / Yellow / Red** cards.
 - **FR5.3** After inspecting the batch, the system computes an **anonymized class profile** (median README chars, % with tests/docs/demo media) and generates a per-student LLM comparative review + standalone HTML report link (`/api/homework/report/{job_id}/{index}`) and CSV export.
-- **FR5.4** Individual students signed into ClassPulse can view **only** their own review and anonymized class comparison figures (`GET /api/homework/my`).
+- **FR5.4** Individual students signed into the web app can view **only** their own review and anonymized class comparison figures (`GET /api/homework/my`).
 
 ---
 

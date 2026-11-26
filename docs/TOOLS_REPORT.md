@@ -1,6 +1,6 @@
-# Technical Tools Report & Empirical Benchmarks — ClassPulse
+# Technical Tools Report & Empirical Benchmarks — Web-Based Teaching Tool (Ex2)
 
-All tool selections in ClassPulse were **benchmarked directly on the course's real datasets** (Boaz's classroom photographs, 104-student Moodle roster, 93-minute Zoom lecture transcript vs. Zoom Auto-Summary, and the 54-repository Ex1 submissions Google Sheet) prior to finalizing the architecture.
+All tool selections in this project were **benchmarked directly on the course's real datasets** (Boaz's classroom photographs, 104-student Moodle roster, 93-minute Zoom lecture transcript vs. Zoom Auto-Summary, and the 54-repository Ex1 submissions Google Sheet) prior to finalizing the architecture.
 
 *(To preserve student privacy, repository entries are anonymized as `Repo #1..#8` and only aggregate domain counts are reported from the roster.)*
 
@@ -60,7 +60,7 @@ Inspecting Boaz's official `courseid_130158_participants.csv` (104 rows, 0 missi
 
 Tested directly on Boaz's **01:33:52** lecture (`transcript (1).json`, **11,409 spoken words**, **656 segments**) and compared against the **Zoom Auto-Summary** shared in the Q&A (`"nothing to write home about"`).
 
-| Dimension | Zoom Auto-Summary (Baseline) | ClassPulse `LectureCoachService` (Measured Output) |
+| Dimension | Zoom Auto-Summary (Baseline) | `LectureCoachService` (Measured Output) |
 |---|---|---|
 | **Runtime & Provider** | Automatic Zoom post-processing | `7.98s` (`gemini-3.1-flash-lite-preview`) / `14.18s` (`gemini-3-flash-preview`) + local metrics |
 | **Factual Accuracy** | Calls Boaz *"Bez"* with feminine Hebrew verbs (*"Bez דנה"*); conflates Ex2 & Ex4 into *"mission 5: autonomous car"*; swaps Sunday demo to Ex4. | Accurately separates **Ex2** (`00:00:46–01:09:49`) from **Ex4** (`01:09:49–01:33:52`); explicitly catches the `00:59:22–01:09:49` Feature 5 correction. |

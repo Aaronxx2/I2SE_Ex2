@@ -138,7 +138,7 @@ class HomeworkBatchService:
             )
 
         owner, repo, branch_hint, file_hint = parsed
-        headers = {"User-Agent": "ClassPulse-Ex2-Reviewer"}
+        headers = {"User-Agent": "I2SE-Ex2-Homework-Reviewer"}
         if self.github_token:
             headers["Authorization"] = f"Bearer {self.github_token}"
 

@@ -1,4 +1,4 @@
-"""Shared pytest fixtures for ClassPulse test suite."""
+"""Shared pytest fixtures for the Ex2 test suite."""
 
 from __future__ import annotations
 

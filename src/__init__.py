@@ -1,1 +1,1 @@
-"""ClassPulse Ex2 teaching assistant platform."""
+"""Intro2SE Ex2 web-based teaching tool."""
