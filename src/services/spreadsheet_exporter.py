@@ -186,16 +186,11 @@ class SpreadsheetExporter:
         comments: list[Comment] | None = None,
         students: list[Student] | None = None,
     ) -> bytes:
-        """Return UTF-8 BOM CSV bytes so Hebrew names render cleanly in Excel."""
+        """Return a clean single-table UTF-8 BOM attendance CSV (comments live in XLSX tab)."""
         buf = io.StringIO()
         writer = csv.writer(buf, lineterminator="\r\n")
         for row in self.attendance_rows(sessions):
             writer.writerow(row)
-        if comments:
-            writer.writerow([])
-            writer.writerow(["--- Comments ---"])
-            for row in self.comment_rows(comments):
-                writer.writerow(row)
         return ("\ufeff" + buf.getvalue()).encode("utf-8")
 
     def to_xlsx(

@@ -26,7 +26,7 @@ def test_csv_bom_and_hebrew_preservation() -> None:
     assert raw.startswith(b"\xef\xbb\xbf")  # UTF-8 BOM for Excel
     text = raw.decode("utf-8-sig")
     assert "דנה לוי" in text
-    assert "מעולה" in text
+    assert "--- Comments ---" not in text
 
 
 def test_xlsx_generates_valid_two_sheet_workbook() -> None:
