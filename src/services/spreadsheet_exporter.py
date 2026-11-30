@@ -11,7 +11,7 @@ from xml.sax.saxutils import escape
 
 import httpx
 
-from src.models import AttendanceSession, Comment, ServiceError
+from src.models import AttendanceSession, Comment, ServiceError, Student
 
 INVALID_XML_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 CELL_COL_RE = re.compile(r"([A-Za-z]+)")
@@ -46,10 +46,32 @@ def _col_letter(col_idx: int) -> str:
     return "".join(reversed(letters))
 
 
+def _format_ts(iso_str: str) -> str:
+    """Format ISO timestamps cleanly as 'YYYY-MM-DD HH:MM:SS' (dropping microseconds/tz noise)."""
+    s = (iso_str or "").strip()
+    if len(s) >= 19 and "T" in s[:11]:
+        return f"{s[:10]} {s[11:19]}"
+    return s
+
+
 def _build_worksheet_xml(rows: list[list[object]]) -> str:
+    num_cols = max((len(r) for r in rows), default=0)
+    col_widths = [10] * num_cols
+    for r in rows:
+        for idx, val in enumerate(r):
+            col_widths[idx] = max(col_widths[idx], min(48, len(str(val if val is not None else "")) + 4))
+
+    cols_xml = ""
+    if num_cols:
+        cols_parts = [
+            f'<col min="{i}" max="{i}" width="{w:.1f}" customWidth="1"/>'
+            for i, w in enumerate(col_widths, start=1)
+        ]
+        cols_xml = f'<cols>{"".join(cols_parts)}</cols>'
+
     row_xml: list[str] = []
     for r_idx, row in enumerate(rows, start=1):
-        style_attr = ' s="1"' if r_idx == 1 else ""
+        style_attr = ' s="1"' if r_idx == 1 else ' s="2"'
         cells: list[str] = []
         for c_idx, val in enumerate(row, start=1):
             ref = f"{_col_letter(c_idx)}{r_idx}"
@@ -58,10 +80,15 @@ def _build_worksheet_xml(rows: list[list[object]]) -> str:
             else:
                 cells.append(f'<c r="{ref}" t="inlineStr"{style_attr}><is><t>{_xml_safe(val)}</t></is></c>')
         row_xml.append(f'<row r="{r_idx}">{"".join(cells)}</row>')
+
+    filter_xml = ""
+    if rows and num_cols:
+        filter_xml = f'<autoFilter ref="A1:{_col_letter(num_cols)}{len(rows)}"/>'
+
     return (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        f'<sheetData>{"".join(row_xml)}</sheetData>'
+        f'{cols_xml}<sheetData>{"".join(row_xml)}</sheetData>{filter_xml}'
         "</worksheet>"
     )
 
@@ -70,12 +97,56 @@ class SpreadsheetExporter:
     """Exports attendance and comments to Excel-friendly CSV, native XLSX, or Google Sheets."""
 
     @staticmethod
+    def summary_rows(
+        sessions: list[AttendanceSession], students: list[Student] | None = None
+    ) -> list[list[object]]:
+        """Build a clean per-student x per-session attendance matrix (Present/Pending/Absent + %)."""
+        ordered_sessions = sorted(sessions, key=lambda x: x.id)
+        people: dict[str, tuple[str, str]] = {}
+        for st in students or []:
+            people[st.email.lower()] = (st.full_name, st.group_name)
+        for s in ordered_sessions:
+            for a in s.attendance:
+                if a.status == "removed":
+                    continue
+                em = a.email.lower()
+                if em not in people:
+                    people[em] = (a.name, "")
+
+        header: list[object] = ["Name", "Email", "Group"]
+        for s in ordered_sessions:
+            label = f"S{s.id} ({s.opened_at[:10]})" if s.opened_at else f"S{s.id}"
+            header.append(label)
+        header.extend(["Attended", "Total Sessions", "Rate (%)"])
+
+        rows: list[list[object]] = [header]
+        total_sess = len(ordered_sessions)
+        for email, (name, group) in sorted(people.items(), key=lambda kv: (kv[1][0].lower(), kv[0])):
+            row: list[object] = [name, email, group]
+            attended = 0
+            for s in ordered_sessions:
+                rec = next((a for a in s.attendance if a.email.lower() == email and a.status != "removed"), None)
+                if rec and rec.status == "present":
+                    row.append("Present")
+                    attended += 1
+                elif rec and rec.status == "pending":
+                    row.append("Pending")
+                else:
+                    row.append("Absent")
+            rate = round(100.0 * attended / total_sess, 1) if total_sess else 0.0
+            row.extend([attended, total_sess, rate])
+            rows.append(row)
+        return rows
+
+    @staticmethod
     def attendance_rows(sessions: list[AttendanceSession]) -> list[list[object]]:
         rows: list[list[object]] = [
             ["Session ID", "Session Title", "Date", "Email", "Name", "Status", "Verification", "Box ID", "Source", "Time"]
         ]
         for s in sorted(sessions, key=lambda x: x.id):
             for a in s.attendance:
+                if a.status == "removed":
+                    continue
                 rows.append(
                     [
                         s.id,
@@ -94,22 +165,27 @@ class SpreadsheetExporter:
 
     @staticmethod
     def comment_rows(comments: list[Comment]) -> list[list[object]]:
-        rows: list[list[object]] = [["Comment ID", "Author", "Text", "Upvotes", "Answered", "Hidden", "Created At"]]
-        for c in comments:
+        rows: list[list[object]] = [["#", "Author", "Comment", "Upvotes", "Answered", "Hidden", "Time"]]
+        for idx, c in enumerate(comments, start=1):
             rows.append(
                 [
-                    c.id,
+                    idx,
                     "Anonymous" if c.anonymous else c.author_name,
                     c.text,
                     len(c.upvotes),
                     "yes" if c.answered else "no",
                     "yes" if c.hidden else "no",
-                    c.created_at,
+                    _format_ts(c.created_at),
                 ]
             )
         return rows
 
-    def to_csv(self, sessions: list[AttendanceSession], comments: list[Comment] | None = None) -> bytes:
+    def to_csv(
+        self,
+        sessions: list[AttendanceSession],
+        comments: list[Comment] | None = None,
+        students: list[Student] | None = None,
+    ) -> bytes:
         """Return UTF-8 BOM CSV bytes so Hebrew names render cleanly in Excel."""
         buf = io.StringIO()
         writer = csv.writer(buf, lineterminator="\r\n")
@@ -122,10 +198,16 @@ class SpreadsheetExporter:
                 writer.writerow(row)
         return ("\ufeff" + buf.getvalue()).encode("utf-8")
 
-    def to_xlsx(self, sessions: list[AttendanceSession], comments: list[Comment] | None = None) -> bytes:
-        """Build a valid multi-sheet OpenXML .xlsx workbook using Python's stdlib zipfile."""
+    def to_xlsx(
+        self,
+        sessions: list[AttendanceSession],
+        comments: list[Comment] | None = None,
+        students: list[Student] | None = None,
+    ) -> bytes:
+        """Build a formatted multi-sheet OpenXML .xlsx workbook (Summary, Attendance, Comments)."""
         att_xml = _build_worksheet_xml(self.attendance_rows(sessions))
         com_xml = _build_worksheet_xml(self.comment_rows(comments or []))
+        sum_xml = _build_worksheet_xml(self.summary_rows(sessions, students))
 
         content_types = (
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -136,6 +218,7 @@ class SpreadsheetExporter:
             '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
             '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
             '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+            '<Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
             "</Types>"
         )
         root_rels = (
@@ -149,6 +232,7 @@ class SpreadsheetExporter:
             '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
             'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
             "<sheets>"
+            '<sheet name="Summary" sheetId="3" r:id="rId4"/>'
             '<sheet name="Attendance" sheetId="1" r:id="rId1"/>'
             '<sheet name="Comments" sheetId="2" r:id="rId2"/>'
             "</sheets></workbook>"
@@ -159,20 +243,36 @@ class SpreadsheetExporter:
             '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
             '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>'
             '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+            '<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>'
             "</Relationships>"
         )
         styles = (
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font>'
-            '<font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
-            '<fills count="2"><fill><patternFill patternType="none"/></fill>'
-            '<fill><patternFill patternType="gray125"/></fill></fills>'
-            '<borders count="1"><border/></borders>'
+            '<fonts count="2">'
+            '<font><sz val="11"/><name val="Calibri"/></font>'
+            '<font><b/><sz val="11"/><color rgb="FF0F172A"/><name val="Calibri"/></font>'
+            "</fonts>"
+            '<fills count="3">'
+            '<fill><patternFill patternType="none"/></fill>'
+            '<fill><patternFill patternType="gray125"/></fill>'
+            '<fill><patternFill patternType="solid"><fgColor rgb="FFDBEAFE"/><bgColor indexed="64"/></patternFill></fill>'
+            "</fills>"
+            '<borders count="2">'
+            "<border><left/><right/><top/><bottom/><diagonal/></border>"
+            '<border>'
+            '<left style="thin"><color rgb="FFCBD5E1"/></left>'
+            '<right style="thin"><color rgb="FFCBD5E1"/></right>'
+            '<top style="thin"><color rgb="FFCBD5E1"/></top>'
+            '<bottom style="thin"><color rgb="FFCBD5E1"/></bottom>'
+            "<diagonal/>"
+            "</border>"
+            "</borders>"
             '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-            '<cellXfs count="2">'
+            '<cellXfs count="3">'
             '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
-            '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
+            '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>'
+            '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>'
             "</cellXfs></styleSheet>"
         )
 
@@ -185,6 +285,7 @@ class SpreadsheetExporter:
             zf.writestr("xl/styles.xml", styles)
             zf.writestr("xl/worksheets/sheet1.xml", att_xml)
             zf.writestr("xl/worksheets/sheet2.xml", com_xml)
+            zf.writestr("xl/worksheets/sheet3.xml", sum_xml)
         return out.getvalue()
 
     @staticmethod

@@ -628,7 +628,8 @@ def create_app(settings: Settings | None = None, llm: LLMProvider | None = None)
             return JSONResponse({"error": "Unauthorized"}, status_code=401)
         sessions = container.store.list_sessions()
         comments = container.store.list_comments(include_hidden=True)
-        payload = container.exporter.to_csv(sessions, comments)
+        students = container.store.list_students()
+        payload = container.exporter.to_csv(sessions, comments, students)
         return Response(
             payload,
             media_type="text/csv; charset=utf-8",
@@ -640,7 +641,8 @@ def create_app(settings: Settings | None = None, llm: LLMProvider | None = None)
             return JSONResponse({"error": "Unauthorized"}, status_code=401)
         sessions = container.store.list_sessions()
         comments = container.store.list_comments(include_hidden=True)
-        payload = container.exporter.to_xlsx(sessions, comments)
+        students = container.store.list_students()
+        payload = container.exporter.to_xlsx(sessions, comments, students)
         return Response(
             payload,
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

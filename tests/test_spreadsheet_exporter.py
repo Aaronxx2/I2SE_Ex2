@@ -7,7 +7,7 @@ import zipfile
 
 import pytest
 
-from src.models import AttendanceRecord, AttendanceSession, Comment, ServiceError
+from src.models import AttendanceRecord, AttendanceSession, Comment, ServiceError, Student
 from src.services.homework_batch_service import HomeworkBatchService
 from src.services.spreadsheet_exporter import SpreadsheetExporter
 
@@ -38,17 +38,38 @@ def test_xlsx_generates_valid_two_sheet_workbook() -> None:
             AttendanceRecord(session_id=1, email="a@b.com", name="דנה & לוי", status="present", verified="claimed", claimed_box_id=4)
         ],
     )
-    comments = [Comment(id="c1", email="a@b.com", author_name="דנה", text="Slow down please", anonymous=True)]
-    xlsx_bytes = SpreadsheetExporter().to_xlsx([sess], comments)
+    comments = [
+        Comment(
+            id="100e834d-a223-4733-88d8-eac24a36dfc4",
+            email="a@b.com",
+            author_name="דנה",
+            text="Slow down please",
+            anonymous=True,
+            created_at="2026-11-22T09:11:07.089310+00:00",
+        )
+    ]
+    roster = [
+        Student(email="a@b.com", full_name="דנה & לוי", group_name="G1"),
+        Student(email="absent@b.com", full_name="נועם כהן", group_name="G2"),
+    ]
+    xlsx_bytes = SpreadsheetExporter().to_xlsx([sess], comments, roster)
 
     with zipfile.ZipFile(io.BytesIO(xlsx_bytes), "r") as zf:
         names = set(zf.namelist())
-        assert {"[Content_Types].xml", "xl/workbook.xml", "xl/worksheets/sheet1.xml", "xl/worksheets/sheet2.xml"} <= names
+        assert {
+            "[Content_Types].xml",
+            "xl/workbook.xml",
+            "xl/worksheets/sheet1.xml",
+            "xl/worksheets/sheet2.xml",
+            "xl/worksheets/sheet3.xml",
+        } <= names
         s1 = zf.read("xl/worksheets/sheet1.xml").decode("utf-8")
         s2 = zf.read("xl/worksheets/sheet2.xml").decode("utf-8")
-        assert "דנה &amp; לוי" in s1
-        assert "Anonymous" in s2
-        assert "Slow down please" in s2
+        s3 = zf.read("xl/worksheets/sheet3.xml").decode("utf-8")
+        assert "דנה &amp; לוי" in s1 and "<cols>" in s1 and "<autoFilter" in s1
+        assert "Anonymous" in s2 and "Slow down please" in s2
+        assert "2026-11-22 09:11:07" in s2 and "100e834d" not in s2
+        assert "Present" in s3 and "Absent" in s3 and "נועם כהן" in s3
 
 
 @pytest.mark.anyio
