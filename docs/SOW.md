@@ -58,7 +58,7 @@ Design, verify, and demonstrate a **KISS (Keep It Simple, Stupid)**, mobile-frie
 - A student scans the rotating QR (or enters the 4-digit code), signs in once by email, and marks attendance in under 10 seconds.
 - 60 concurrent student check-ins succeed with zero dropped records or SQLite lock errors.
 - Uploading a classroom photo detects visible students, flags discrepancies above tolerance, and lets students claim boxes in Challenge mode with collision detection.
-- Attendance and comments export cleanly to Excel-ready CSV (UTF-8 BOM) and two-sheet XLSX, plus live Google Sheets webhook sync.
+- Attendance and comments export cleanly to single-table CSV (UTF-8 BOM) and formatted 3-sheet XLSX (`Summary`, `Attendance`, `Comments`), plus live Google Sheets webhook sync.
 - Comments support offline queuing and a lecturer `Live Feed ON/OFF` toggle; polls open/close with live SSE updates.
 - Lecture Coach produces a concise, timestamped coaching report on Boaz's 93-minute Zoom transcript.
 - Homework Batch inspects Boaz's Ex1 GitHub CSV (handling `.git`, `/tree/`, `/blob/` URLs), flags private/missing-README repos, and generates per-student comparative reviews.

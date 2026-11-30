@@ -44,7 +44,7 @@ These use cases follow the prioritization emphasized in class: **Attendance Happ
 - **Primary Actor:** Lecturer
 - **Flow:**
   1. *(Online live sync)* Lecturer configures the Google Apps Script Web App URL (`docs/google_apps_script.gs`). Every check-in triggers a non-blocking async POST appending a row to the live Google Sheet.
-  2. *(Offline file)* Lecturer clicks **CSV** (UTF-8 with BOM so Hebrew names display properly in Excel) or **XLSX** (native two-sheet Excel workbook with `Attendance` and `Comments` tabs).
+  2. *(Offline file)* Lecturer clicks **Excel Report** (formatted 3-sheet `.xlsx` with `Summary` attendance matrix, `Attendance` log, and `Comments` tabs) or **Export CSV** (single-table UTF-8 BOM attendance CSV for Moodle / Google Sheets).
 
 ---
 

@@ -24,7 +24,7 @@
 - **FR1.5 Photo Headcount:** The lecturer uploads a classroom photo. `HeadcountService` normalizes EXIF orientation, counts visible people (via local Torchvision Faster R-CNN v2 or Gemini Vision), and computes `discrepancy_abs` and `discrepancy_pct` against checked-in count. The lecturer may manually add or remove boxes.
 - **FR1.6 Pigeonhole Challenge & Human-in-the-Loop:** If discrepancy exceeds tolerance (`max(2, 10%)`), the lecturer can activate **Challenge**. The boxed photo is shown to checked-in students (`GET /uploads/{filename}`), who tap their seat box (`1..N`) or `"I am not in a box"`. Single-claimed boxes become `claimed`; multi-claimed boxes become `collision` for manual lecturer resolution (`POST /api/teacher/challenge/resolve`).
 - **FR1.7 Privacy Cleanup:** Closing a session (`POST /api/teacher/session/close`) deletes the temporary classroom photograph from `data/uploads/` and blocks `/uploads/...`.
-- **FR1.8 Online & Offline Spreadsheets:** The lecturer can export multi-session Attendance & Comments as UTF-8 BOM `.csv` or native 2-sheet `.xlsx`, and configure a Google Apps Script webhook URL for real-time Google Sheets row insertion.
+- **FR1.8 Online & Offline Spreadsheets:** The lecturer can export multi-session Attendance as a clean single-table UTF-8 BOM `.csv` or a formatted 3-sheet `.xlsx` (`Summary`, `Attendance`, `Comments`), and configure a Google Apps Script webhook URL for real-time Google Sheets row insertion.
 
 ### Feature 2 — Real-Time & Offline Comments
 - **FR2.1** Students submit text comments/suggestions (`<= 500` chars), optionally anonymously.

@@ -52,7 +52,7 @@ Inspecting Boaz's official `courseid_130158_participants.csv` (104 rows, 0 missi
 | **Database** | **SQLite (`WAL` mode + `RLock`)** | JSON file (`fs.writeFileSync`) / Firebase | SQLite WAL passed **60 concurrent student check-ins across 16 threads** with zero drops and zero external DB provisioning. |
 | **Public URL** | **Fixed deployment (`render.yaml` / `Dockerfile`) + LAN IP** | Ephemeral `trycloudflare.com` quick tunnel | Ephemeral URLs change every reboot, breaking `localStorage` memory on student phones. A fixed URL preserves email identity week-to-week. |
 | **QR Generation** | **OpenCV `cv2.QRCodeEncoder` -> inline SVG** | External `qrcode` npm/pip package | Zero extra runtime dependency; renders crisp vector `<path>` SVGs directly. |
-| **Spreadsheets** | **UTF-8 BOM `.csv` + pure-stdlib `.xlsx` + Apps Script webhook** | CSV-only or heavy `google-api-python-client` OAuth | BOM preserves Hebrew names (`דנה לוי`) in Excel; pure-stdlib ZIP builds valid 2-sheet `.xlsx`; 15-line Apps Script (`docs/google_apps_script.gs`) pushes rows live to Google Sheets with zero OAuth setup. |
+| **Spreadsheets** | **UTF-8 BOM `.csv` + pure-stdlib `.xlsx` + Apps Script webhook** | CSV-only or heavy `google-api-python-client` OAuth | BOM preserves Hebrew names (`דנה לוי`) in CSV; pure-stdlib ZIP builds a formatted 3-sheet `.xlsx` (`Summary`, `Attendance`, `Comments`) with auto column widths & filters (and decodes `.xlsx` uploads); 15-line Apps Script (`docs/google_apps_script.gs`) pushes rows live to Google Sheets with zero OAuth setup. |
 
 ---
 

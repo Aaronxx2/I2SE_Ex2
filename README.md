@@ -14,7 +14,7 @@ This project is a single, zero-install, mobile-first web application combining *
 
 | # | Feature | Priority | Implementation Highlights |
 |---|---|---|---|
-| 1 | **Attendance + Photo Check & Challenge** | **Main** | Email login (no ID numbers, Moodle CSV/Sheets roster), 20s rotating QR + 4-digit fallback + 3-min scan ticket, 1-device anti-proxy guard, local Torchvision / Gemini Vision headcounting, **Pigeonhole Challenge** 1-tap box claiming + collision resolution, live Google Sheets webhook + BOM CSV + 2-sheet `.xlsx`. |
+| 1 | **Attendance + Photo Check & Challenge** | **Main** | Email login (no ID numbers, Moodle CSV/XLSX/Sheets roster), 20s rotating QR + 4-digit fallback + 3-min scan ticket, 1-device anti-proxy guard, local Torchvision / Gemini Vision headcounting (+ manual fallback), **Pigeonhole Challenge** 1-tap box claiming + collision resolution, live Google Sheets webhook + BOM CSV + formatted 3-sheet `.xlsx` (`Summary`, `Attendance`, `Comments`). |
 | 2 | **Comments & Suggestions** | Should | Online or `localStorage` offline queue, anonymous option, upvotes, lecturer **`Live Feed ON/OFF`** distraction toggle. |
 | 3 | **On-the-Spot KISS Polls** | Should | 1-click presets (`Understood?`, `Pace?`, `Move on?`) + custom 2–4 options, hidden percentages until closed, live SSE updates. |
 | 4 | **Lecturer Lecture Coach** | Could | Parses Zoom JSON / VTT / SRT / TXT or <18 MB clips; computes WPM/fillers/ASR metrics + Gemini timeline, coaching feedback, and action items. |
