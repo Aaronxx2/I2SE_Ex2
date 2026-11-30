@@ -87,12 +87,21 @@ class HomeworkBatchService:
                 extra_col = next((h for h in headers if "additional" in h.lower() or "material" in h.lower()), None)
                 items: list[dict[str, str]] = []
                 for idx, row in enumerate(reader):
-                    repo_url = (row.get(repo_col) if repo_col else "") or ""
+                    raw_repo = row.get(repo_col) if repo_col else ""
+                    repo_url = raw_repo if isinstance(raw_repo, str) else ""
                     if not repo_url.strip():
-                        # Fallback: scan values for a github.com URL
-                        repo_url = next((v for v in row.values() if v and "github.com" in v.lower()), "")
-                    email = ((row.get(email_col) if email_col else "") or f"student-{idx + 1}@unknown").strip().lower()
-                    extra = ((row.get(extra_col) if extra_col else "") or "").strip()
+                        # Fallback: scan string values (and overflow list columns from extra commas) for a GitHub URL
+                        flat_vals: list[str] = []
+                        for v in row.values():
+                            if isinstance(v, str):
+                                flat_vals.append(v)
+                            elif isinstance(v, list):
+                                flat_vals.extend(str(item) for item in v if item)
+                        repo_url = next((v for v in flat_vals if "github.com" in v.lower()), "")
+                    raw_email = row.get(email_col) if email_col else ""
+                    email = (raw_email if isinstance(raw_email, str) and raw_email.strip() else f"student-{idx + 1}@unknown").strip().lower()
+                    raw_extra = row.get(extra_col) if extra_col else ""
+                    extra = (raw_extra if isinstance(raw_extra, str) else "").strip()
                     if repo_url.strip():
                         items.append({"email": email, "repo_url": repo_url.strip(), "extra_materials": extra})
                 if items:

@@ -56,3 +56,12 @@ async def test_vtt_parsing_and_local_fallback(store, bus) -> None:
     assert report.provider == "local-fallback"
     assert report.delivery_metrics["word_count"] >= 10
     assert len(report.timeline) >= 1
+
+
+def test_parse_transcript_handles_null_result_json() -> None:
+    text, segments = LectureCoachService.parse_transcript(
+        b'{"result": null, "note": "fallback plain text handling for malformed zoom json"}',
+        "weird.json",
+    )
+    assert "fallback plain text" in text
+    assert len(segments) >= 1

@@ -12,20 +12,23 @@ import cv2
 import numpy as np
 from PIL import Image, ImageOps
 
-from src.models import BoundingBox
+from src.models import BoundingBox, ServiceError
 from src.services.llm_client import GeminiClient, LLMProvider, strip_json_fences
 
 
 def prepare_image(raw_bytes: bytes, max_width: int = 1600) -> tuple[bytes, int, int]:
     """Normalize EXIF orientation, convert to RGB, cap width, and encode JPEG."""
-    with Image.open(io.BytesIO(raw_bytes)) as img:
-        img = ImageOps.exif_transpose(img).convert("RGB")
-        if img.width > max_width:
-            ratio = max_width / img.width
-            img = img.resize((max_width, max(1, int(img.height * ratio))), Image.Resampling.LANCZOS)
-        buf = io.BytesIO()
-        img.save(buf, format="JPEG", quality=88)
-        return buf.getvalue(), img.width, img.height
+    try:
+        with Image.open(io.BytesIO(raw_bytes)) as img:
+            img = ImageOps.exif_transpose(img).convert("RGB")
+            if img.width > max_width:
+                ratio = max_width / img.width
+                img = img.resize((max_width, max(1, int(img.height * ratio))), Image.Resampling.LANCZOS)
+            buf = io.BytesIO()
+            img.save(buf, format="JPEG", quality=88)
+            return buf.getvalue(), img.width, img.height
+    except Exception as exc:
+        raise ServiceError("Invalid or corrupted image file. Please upload a JPG or PNG photo.", 400) from exc
 
 
 class HeadcountProvider(ABC):
@@ -201,10 +204,17 @@ class HeadcountService:
         raise RuntimeError("No headcount provider available: install torchvision or set GEMINI_API_KEY.")
 
     async def count(self, raw_bytes: bytes, requested_provider: str = "auto") -> tuple[bytes, str, list[BoundingBox], int]:
-        """Normalize image orientation, run selected detector (with automatic fallback in 'auto' mode)."""
+        """Normalize image orientation, run selected detector (graceful fallback in 'auto' mode)."""
         jpeg_bytes, w, h = prepare_image(raw_bytes)
         req = (requested_provider or "auto").strip().lower()
-        provider = self.choose_provider(req)
+        try:
+            provider = self.choose_provider(req)
+        except RuntimeError:
+            if req == "auto":
+                # Neither local torchvision nor GEMINI_API_KEY is configured:
+                # keep the photo usable so the lecturer can add boxes manually & run Challenge.
+                return jpeg_bytes, "manual-fallback", [], 0
+            raise
         t0 = time.perf_counter()
         try:
             boxes = await provider.detect_people(jpeg_bytes, w, h)
@@ -223,4 +233,4 @@ class HeadcountService:
                         return jpeg_bytes, fb.name, boxes, int((time.perf_counter() - t_fb) * 1000)
                     except Exception:
                         continue
-            raise
+            return jpeg_bytes, "manual-fallback", [], int((time.perf_counter() - t0) * 1000)

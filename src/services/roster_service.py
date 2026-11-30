@@ -49,11 +49,13 @@ class RosterService:
         cleaned = csv_text.lstrip("\ufeff").strip()
         if not cleaned:
             return []
-        reader = csv.DictReader(io.StringIO(cleaned))
+        first_line = cleaned.splitlines()[0]
+        delimiter = "\t" if "\t" in first_line and "," not in first_line else ","
+        reader = csv.DictReader(io.StringIO(cleaned), delimiter=delimiter)
         if not reader.fieldnames:
             return []
 
-        headers = list(reader.fieldnames)
+        headers = [h for h in reader.fieldnames if isinstance(h, str)]
         email_col = self._pick_column(
             headers, ('דוא"ל', "דוא״ל", "אימייל", "email", "e-mail", "mail"), allow_substring=True
         )
@@ -62,20 +64,26 @@ class RosterService:
         full_col = self._pick_column(headers, ("full_name", "full name", "name", "שם מלא", "שם"))
         group_col = self._pick_column(headers, ("קבוצות", "קבוצה", "group", "groups"))
 
+        def _cell(row_map: dict, col: str | None) -> str:
+            if not col:
+                return ""
+            val = row_map.get(col)
+            return val.strip() if isinstance(val, str) else ""
+
         students: list[Student] = []
         seen: set[str] = set()
         for row in reader:
-            raw_email = (row.get(email_col) if email_col else "") or ""
+            raw_email = _cell(row, email_col)
             email = self.normalize_email(raw_email)
             if not email or not self.is_valid_email(email) or email in seen:
                 continue
             seen.add(email)
-            first = ((row.get(first_col) if first_col else "") or "").strip()
-            last = ((row.get(last_col) if last_col else "") or "").strip()
-            full = ((row.get(full_col) if full_col else "") or "").strip()
+            first = _cell(row, first_col)
+            last = _cell(row, last_col)
+            full = _cell(row, full_col)
             if not full:
                 full = f"{first} {last}".strip() or email.split("@", 1)[0]
-            group = ((row.get(group_col) if group_col else "") or "").strip()
+            group = _cell(row, group_col)
             students.append(
                 Student(
                     email=email,

@@ -46,6 +46,30 @@ This project is a single, zero-install, mobile-first web application combining *
 
 ---
 
+## Architecture & Code Structure
+
+Single-process modular layered architecture (KISS — zero external broker or database server). Full UML Class and Sequence diagrams are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+```mermaid
+flowchart LR
+    Clients["Student Phone (/) & Lecturer Dashboard (/teacher)"] <--> Web["Starlette REST + SSE (src/app.py, src/events.py)"]
+    Web --> Services["Domain Services (src/services/*)<br/>Attendance · Headcount · Engagement · LectureCoach · HomeworkBatch"]
+    Services --> Store["SQLiteStore WAL (src/storage/sqlite_store.py)"]
+    Services -.-> External["Torchvision Local · Gemini API · GitHub Raw · Google Sheets"]
+```
+
+| Layer | Modules | Responsibilities & Design Patterns |
+|---|---|---|
+| **Web & Real-Time** | `src/app.py`, `src/events.py`, `src/run.py`, `src/config.py` | Thin Starlette ASGI routes, dependency-injection `AppContainer`, non-blocking SSE `EventBus` (Pub/Sub) for live updates. |
+| **Domain Models** | `src/models.py` | Typed Pydantic models (`Student`, `AttendanceSession`, `PhotoEvaluation`, `Poll`, `LectureReport`, `BatchHomeworkJob`). |
+| **Attendance & Vision** | `src/services/attendance_service.py`, `headcount_service.py`, `qr_service.py`, `roster_service.py` | Moodle/Sheets CSV+XLSX roster, 20s rotating QR + 3-min scan ticket, `HeadcountProvider` **Adapter** (`Torchvision` local / `Gemini` cloud / manual fallback), Pigeonhole Challenge & collision resolution. |
+| **Engagement & Export** | `src/services/engagement_service.py`, `spreadsheet_exporter.py` | Offline-queued comments, `Live Feed ON/OFF` toggle, KISS polls with live class participation %, UTF-8 BOM CSV, pure-stdlib `.xlsx` reader/writer, Google Sheets webhook. |
+| **AI Coaching & Batch** | `src/services/lecture_coach_service.py`, `homework_batch_service.py`, `llm_client.py` | `LLMProvider` **Adapter** (`GeminiClient` with fallback chain), Zoom JSON/VTT/media lecturer coach, async GitHub batch reviewer with Green/Yellow/Red cards and anonymized class profile. |
+| **Persistence & UI** | `src/storage/sqlite_store.py`, `public/student.html`, `public/teacher.html` | Thread-safe **Repository** over SQLite WAL (`RLock` + `busy_timeout`), zero-build vanilla HTML/CSS/JS mobile & desktop clients. |
+| **Tests & Benchmarks** | `tests/` (9 suites), `scripts/run_benchmarks.py`, `samples/` | Isolated unit, integration, edge-case, and 60-student concurrency load tests + reproducible real-dataset benchmark script. |
+
+---
+
 ## Quick Start
 
 ### Option A — Run Locally (Windows / Mac / Linux)
@@ -68,6 +92,7 @@ Deploying with the included [Dockerfile](Dockerfile) and [render.yaml](render.ya
 
 ### Run Tests & Reproducible Benchmarks
 ```bash
+pip install pytest
 python -m pytest -v
 python scripts/run_benchmarks.py
 ```

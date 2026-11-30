@@ -581,20 +581,26 @@ def create_app(settings: Settings | None = None, llm: LLMProvider | None = None)
             ctype = req.headers.get("content-type", "")
             rubric = ""
             max_repos = 15
+            def _parse_max_repos(raw_val: object) -> int:
+                try:
+                    return max(1, min(100, int(str(raw_val or 15).strip())))
+                except ValueError:
+                    return 15
+
             if "multipart/form-data" in ctype:
                 form = await req.form()
                 rubric = str(form.get("rubric", ""))
-                max_repos = int(form.get("maxRepos", 15))
+                max_repos = _parse_max_repos(form.get("maxRepos", 15))
                 file_obj = form.get("file")
                 if file_obj is None:
-                    raise ServiceError("Upload a CSV file of repository submissions.", 400)
+                    raise ServiceError("Upload a CSV or XLSX file of repository submissions.", 400)
                 raw = await file_obj.read()
                 text = container.exporter.decode_table_upload(raw, getattr(file_obj, "filename", "") or "")
                 subs = container.homework.parse_submissions_input(text)
             else:
                 body = await _json_body(req)
                 rubric = str(body.get("rubric", ""))
-                max_repos = int(body.get("maxRepos", 15))
+                max_repos = _parse_max_repos(body.get("maxRepos", 15))
                 if body.get("sheetUrl"):
                     subs = await container.homework.load_from_google_sheet_url(str(body["sheetUrl"]))
                 else:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from src.models import ServiceError
 from src.services.headcount_service import (
     GeminiVisionHeadcount,
     HeadcountService,
@@ -50,6 +51,12 @@ async def test_provider_selection_and_unavailable_error() -> None:
         svc.choose_provider("auto")
     with pytest.raises(ValueError):
         svc.choose_provider("opencv_hog")
+    # In auto mode, count() degrades gracefully to manual-fallback instead of failing the upload
+    _, fb_provider, fb_boxes, _ = await svc.count(make_test_jpeg(320, 240), requested_provider="auto")
+    assert fb_provider == "manual-fallback"
+    assert fb_boxes == []
+    with pytest.raises(ServiceError):
+        prepare_image(b"not-a-valid-image")
 
     llm_on = FakeLLMProvider(available=True)
     svc_on = HeadcountService(llm_on, enable_torchvision=False)

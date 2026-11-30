@@ -82,3 +82,15 @@ async def test_batch_job_cards_profile_and_comparative_review(store, bus) -> Non
     csv_bytes = svc.export_job_csv(job, base_url="http://localhost:8000")
     csv_text = csv_bytes.decode("utf-8-sig")
     assert f"http://localhost:8000/api/homework/report/{job.id}/1" in csv_text
+
+
+def test_parse_submissions_survives_extra_commas_and_bad_rows() -> None:
+    messy_csv = (
+        "Email Address,Link to repo,Notes\n"
+        "ok@example.com,,extra,comma,https://github.com/org/overflow-repo\n"
+        "bad@example.com,not-a-url,none\n"
+    )
+    subs = HomeworkBatchService.parse_submissions_input(messy_csv)
+    assert len(subs) == 2
+    assert subs[0]["repo_url"] == "https://github.com/org/overflow-repo"
+    assert subs[1]["repo_url"] == "not-a-url"

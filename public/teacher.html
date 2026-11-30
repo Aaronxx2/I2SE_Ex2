@@ -236,9 +236,11 @@ async function refresh() {
     $('teacherStage').classList.add('hidden');
     $('collisionPanel').innerHTML = '';
   } else {
-    const verdict = pe.needs_challenge
-      ? `<span class="badge badge-yellow">Mismatch (${pe.discrepancy_abs} / ${pe.discrepancy_pct}%) — Challenge recommended</span>`
-      : `<span class="badge badge-green">Match within tolerance (${pe.discrepancy_abs} diff)</span>`;
+    const verdict = pe.provider === 'manual-fallback'
+      ? `<span class="badge badge-yellow">Manual mode (no auto-detector active) — click '+ Click photo to add box' to tag seats</span>`
+      : pe.needs_challenge
+        ? `<span class="badge badge-yellow">Mismatch (${pe.discrepancy_abs} / ${pe.discrepancy_pct}%) — Challenge recommended</span>`
+        : `<span class="badge badge-green">Match within tolerance (${pe.discrepancy_abs} diff)</span>`;
     $('photoEvalSummary').innerHTML = `Detected <b>${pe.detected_count}</b> people (${esc(pe.provider)}, ${pe.latency_ms} ms) vs <b>${att.length}</b> checked-in · ${verdict}`;
     $('challengeControls').classList.remove('hidden');
     $('toggleChallengeBtn').textContent = s.challenge_active ? 'Stop Challenge' : 'Trigger Challenge';

@@ -68,7 +68,11 @@ class LectureCoachService:
         if filename.lower().endswith(".json") or decoded.startswith("{") or decoded.startswith("["):
             try:
                 data = json.loads(decoded)
-                items = data.get("result", {}).get("dataList", []) if isinstance(data, dict) else data
+                if isinstance(data, dict):
+                    res_obj = data.get("result")
+                    items = res_obj.get("dataList", []) if isinstance(res_obj, dict) else []
+                else:
+                    items = data
                 if isinstance(items, list):
                     for item in items:
                         if not isinstance(item, dict):
@@ -250,8 +254,11 @@ class LectureCoachService:
             f"Analyze this lecture audio/video clip ({filename}) for the lecturer. "
             "Include spoken clarity, pacing, audio quality, timestamped topics, coaching feedback, and action items."
         )
-        raw_json = await self.llm.analyze_media(self.SYSTEM_PROMPT, prompt, raw, mime_type)
-        parsed = json.loads(strip_json_fences(raw_json))
+        try:
+            raw_json = await self.llm.analyze_media(self.SYSTEM_PROMPT, prompt, raw, mime_type)
+            parsed = json.loads(strip_json_fences(raw_json))
+        except Exception as exc:
+            raise ServiceError(f"Could not analyze media clip via Gemini: {exc}", 502) from exc
         rep = LectureReport(
             id=str(uuid.uuid4()),
             source_name=filename,

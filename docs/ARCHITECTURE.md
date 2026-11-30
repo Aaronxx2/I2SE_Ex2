@@ -279,7 +279,7 @@ sequenceDiagram
     L->>App: POST /api/teacher/session/open
     App->>Att: open_session()
     Att->>DB: create_session()
-    S->>App: GET /?t=<token> & POST /api/ticket
+    S->>App: GET /?t=TOKEN and POST /api/ticket
     App-->>S: 3-min device grace ticket issued
     S->>App: POST /api/attend (email, deviceId)
     App->>Att: check_in()
